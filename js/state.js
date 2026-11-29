@@ -42,6 +42,7 @@ var spriteHitCanvas, spriteImg, spriteModal, spriteSel, spriteSelRect, startPt, 
 var tagModalEl, tagTarget, tileAvgColorCache, tileFileInput, tileFoldersEl, tileIdCounter, tool, toolClone;
 var toolCollision, toolPan, toolPlace, toolSelect, toolSpawn, undoMgr, undoWarmHandle, view, wrap;
 var wrapRectCache;
+var terrainSettings, terrainModal;
 var twBooted = false; // стає true в кінці js/init/27-core.js; до того перемальовування відкладається
 
 
