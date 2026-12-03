@@ -29,6 +29,7 @@ var minimapCtx, minimapDirty, minimapEl, minimapModal, minimapModalBaseBounds, m
 var minimapModalCenter, minimapModalCtx, minimapModalZoom, mmDragging, mmLastX, mmLastY, mmMoved, mode;
 var modeBar, moveMode, moveSelected, moved, newProjModal, offCanvas, offCtx, opqCache, paletteEl;
 var panelSettingsModal, pasteBtn, pendingAnchorMode, pendingEdgeT, pendingPivotX, pendingPivotY;
+var fmMode, fmCollTool, fmCollDrag, fmCollSel;
 var pendingVariableFrames, perfAvg, perfEl, perfFrameMs, perfIdxOn, perfLastShow, perfLastVisible, pinchStart;
 var pivotDragging, pivotNudgeRepeatDelay, pivotNudgeRepeatTimer, pivotPickerDot, pivotPickerImg;
 var pivotPickerWrap, placeIdCounter, placementsEpoch, poPick, pointers, precMode, precRepeatDelay;

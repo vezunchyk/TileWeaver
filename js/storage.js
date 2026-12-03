@@ -180,10 +180,14 @@
       if(typeof t.edgeAnchorT === 'number'){ tilesOut[id].edgeAnchorT = t.edgeAnchorT; }
       else if(t.gridAnchor){ tilesOut[id].gridAnchor = t.gridAnchor; }
     });
-    return { version:5, id:project.id, name:project.name, gridType:project.gridType, cellSize:project.cellSize, gridOver:project.gridOver!==false, lightDir:project.lightDir||'se', gridColor:project.gridColor||'#5a6446',
+    var outData = { version:5, id:project.id, name:project.name, gridType:project.gridType, cellSize:project.cellSize, gridOver:project.gridOver!==false, lightDir:project.lightDir||'se', gridColor:project.gridColor||'#5a6446',
       tiles:tilesOut, placements:project.placements, collisions:project.collisions, spawns:project.spawns,
       layers:project.layers, activeLayerId:project.activeLayerId, autotileGroups:project.autotileGroups,
       tileFolders:project.tileFolders };
+    // Колізії кадрів (frames[i].collisions у тайлах) — похідні дані для гри: світові форми кожного кадру кожного
+    // розміщення з полями placementId і frame. Лише у файлі експорту; при завантаженні проєкту ігноруються.
+    if(!noImages) outData.frameCollisions = twBuildFrameCollisions();
+    return outData;
   }
   function saveActiveProject(){
     // Дебаунс: без цього кожна дрібна дія (кожен розміщений тайл, кожен драг) синхронно

@@ -354,6 +354,7 @@
         if((s.onFloor||1)>1){ var lb=collisionBBox(s), lp=worldToScreen((lb.x0+lb.x1)/2,(lb.y0+lb.y1)/2); ctx.fillStyle='#fff'; ctx.font='bold 15px sans-serif'; ctx.fillText(String(s.onFloor),lp.x-4,lp.y+5); }
         ctx.globalAlpha = 1;
       });
+      drawFrameCollisionsOverlay(ctx); // колізії кадрів анімації з тайлів (бірюзові) — див. js/ui/frame-collision.js
       // Точки спавну — прив'язані до того самого перемикача видимості, що й колізії
       // (це теж "невидима в грі розмітка", окрема кнопка show/hide була б зайвою для MVP).
       project.spawns.forEach(function(sp){
