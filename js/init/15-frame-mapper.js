@@ -70,7 +70,7 @@
   });
   frameMarkCanvas.addEventListener('pointerup', fmPointerEnd);
   frameMarkCanvas.addEventListener('pointercancel', fmPointerEnd);
-  window.addEventListener('resize', function(){ if(frameMarkModal.style.display==='flex'){ fmResizeCanvas(); renderFrameMark(); } });
+  window.addEventListener('resize', function(){ if(frameMarkModal.style.display==='flex'){ fmResizeCanvas(); if(fmMode==='coll') fmPrevResizeCanvas(); renderFrameMark(); } });
 
   document.getElementById('fmZoomIn').addEventListener('click', function(){ fmZoom = Math.min(FM_ZOOM_MAX, fmZoom*1.4); renderFrameMark(); });
   document.getElementById('fmZoomOut').addEventListener('click', function(){ fmZoom = Math.max(FM_ZOOM_MIN, fmZoom/1.4); renderFrameMark(); });
@@ -101,11 +101,52 @@
     f.pivotY = Math.max(0, Math.min(1, (parseInt(vy)||0)/ih));
     renderFrameMark();
   });
+  // Стрілки ±1px для pivot ВИБРАНОГО кадру (тап = 1px джерела, утримання = повтор кожні 90мс).
+  // Напрямок — як у звичайному pivot-пікері: стрілка рухає ВИДИМУ текстуру в прев'ю, тому
+  // знак відносно сирого pivot ІНВЕРТОВАНИЙ (pivot зменшується, коли текстура їде праворуч/вниз).
+  // Pivot лишається цілим пікселем і в межах кадру (0..w, 0..висота), як і при перетягуванні.
+  (function(){
+    var delayT = null, repT = null;
+    function step(dir){
+      if(!frameMarkTile || !frameMarkList.length) return;
+      var f = frameMarkList[fmSel], ih = frameMarkTile.img.naturalHeight;
+      var d = { up:[0,-1], down:[0,1], left:[-1,0], right:[1,0] }[dir];
+      var px = Math.max(0, Math.min(f.w, Math.round(f.pivotX*f.w) - d[0]));
+      var py = Math.max(0, Math.min(ih, Math.round(f.pivotY*ih) - d[1]));
+      f.pivotX = px/f.w; f.pivotY = py/ih;
+      renderFrameMark();
+    }
+    function stop(){ clearTimeout(delayT); clearInterval(repT); }
+    [['fmNudgeLeft','left'],['fmNudgeUp','up'],['fmNudgeDown','down'],['fmNudgeRight','right']].forEach(function(pair){
+      var el = document.getElementById(pair[0]), dir = pair[1];
+      el.addEventListener('pointerdown', function(e){
+        e.preventDefault();
+        step(dir);
+        stop();
+        delayT = setTimeout(function(){ repT = setInterval(function(){ step(dir); }, 90); }, 350);
+      });
+      el.addEventListener('pointerup', stop);
+      el.addEventListener('pointerleave', stop);
+      el.addEventListener('pointercancel', stop);
+    });
+  })();
+  // ---------- Режим «Колізія» в редакторі кадрів (див. js/ui/frame-collision.js) ----------
+  fmMode = 'pivot'; fmCollTool = 'rect'; fmCollDrag = null; fmCollSel = null;
+  document.getElementById('fmModePivot').addEventListener('click', function(){ fmSetMode('pivot'); });
+  document.getElementById('fmModeColl').addEventListener('click', function(){ fmSetMode('coll'); });
+  document.querySelectorAll('#fmCollBar button[data-tool]').forEach(function(b){
+    b.addEventListener('click', function(){ fmCollTool = b.dataset.tool; fmCollDrag = null; fmApplyModeUI(); updateFmPlacementPreview(); });
+  });
+  document.getElementById('fmCollDel').addEventListener('click', fmCollDelete);
+  document.getElementById('fmCollTex').addEventListener('click', function(){ fmCollFromTexture(false); });
+  document.getElementById('fmCollFeet').addEventListener('click', function(){ fmCollFromTexture(true); });
+  document.getElementById('fmCollCopy').addEventListener('click', fmCollCopyFromFrame);
+  document.getElementById('fmCollFit').addEventListener('click', function(){ fmPrevZoom = 1; fmPrevPanX = 0; fmPrevPanY = 0; updateFmPlacementPreview(); });
   document.getElementById('frameMarkCancel').addEventListener('click', function(){
     frameMarkModal.style.display = 'none';
   });
   document.getElementById('frameMarkFinish').addEventListener('click', function(){
-    pendingVariableFrames = frameMarkList.map(function(f){ return {x:f.x, w:f.w, pivotX:f.pivotX, pivotY:f.pivotY}; });
+    pendingVariableFrames = frameMarkList.map(function(f){ return {x:f.x, w:f.w, pivotX:f.pivotX, pivotY:f.pivotY, collisions:fmCollCopyList(f.collisions)}; });
     frameMarkModal.style.display = 'none';
     updateFrameMarkSummary();
   });
@@ -132,11 +173,17 @@
     e.preventDefault(); e.stopPropagation();
     fmPrevCanvas.setPointerCapture(e.pointerId);
     fmPrevPointers[e.pointerId] = fmPrevPoint(e);
+    if(fmMode === 'coll'){
+      var nPtr = Object.keys(fmPrevPointers).length;
+      if(nPtr === 1 && fmCollBegin(fmPrevPointers[e.pointerId])){ updateFmPlacementPreview(); return; }
+      if(nPtr >= 2) fmCollCancel();
+    }
     fmPrevRebase();
   });
   fmPrevCanvas.addEventListener('pointermove', function(e){
     if(!(e.pointerId in fmPrevPointers)) return;
     fmPrevPointers[e.pointerId] = fmPrevPoint(e);
+    if(fmPrevGesture && fmPrevGesture.type === 'coll'){ fmCollMove(fmPrevPointers[e.pointerId]); updateFmPlacementPreview(); return; }
     if(!fmPrevGesture) return;
     if(fmPrevGesture.type==='pan' && Object.keys(fmPrevPointers).length===1){
       var p = fmPrevPointers[e.pointerId];

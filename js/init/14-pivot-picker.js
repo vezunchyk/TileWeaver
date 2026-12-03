@@ -126,6 +126,27 @@
     document.getElementById('animFields').style.display = e.target.checked ? 'block' : 'none';
   });
   document.getElementById('variableFramesEnabled').addEventListener('change', toggleVariableFramesUI);
+  // Рівні кадри теж редагуються в редакторі кадрів — зі своїм pivot на кожен кадр.
+  // Нарізаємо смугу на N рівних кадрів (кожен отримує поточний pivot тайла, тож вигляд
+  // не змінюється), вмикаємо режим tile.frames і відкриваємо той самий редактор.
+  document.getElementById('openFrameMarkUniformBtn').addEventListener('click', function(){
+    var tile = project.tiles[renameTargetId];
+    if(!tile || !tile.img || !tile.img.naturalWidth){ toast(t('toastImgNotLoaded')); return; }
+    var n = Math.max(2, Math.min(64, parseInt(document.getElementById('animFrameCount').value)||4));
+    var iw = tile.img.naturalWidth;
+    if(n > iw) n = iw;
+    var list = [], used = 0;
+    for(var i=0;i<n;i++){
+      var w = Math.max(1, Math.round((iw*(i+1))/n) - used);
+      list.push({ x:used, w:w, pivotX:pendingPivotX, pivotY:pendingPivotY, collisions:[] });
+      used += w;
+    }
+    pendingVariableFrames = list;
+    document.getElementById('variableFramesEnabled').checked = true;
+    toggleVariableFramesUI(); // ця функція обнуляє pendingVariableFrames лише при вимкненні
+    updateFrameMarkSummary();
+    openFrameMark(tile, pendingVariableFrames);
+  });
   document.getElementById('openFrameMarkBtn').addEventListener('click', function(){
     var tile = project.tiles[renameTargetId];
     if(!tile || !tile.img || !tile.img.naturalWidth){ toast(t('toastImgNotLoaded')); return; }
