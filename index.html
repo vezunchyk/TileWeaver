@@ -260,6 +260,7 @@
         <span style="font-size:9px; color:var(--dim); margin-left:4px; white-space:nowrap;" data-i18n="pivotNudgeHint">±1px pivot</span>
       </div>
     </div>
+    <div id="edgeAnchorSection">
     <label style="margin-top:12px; display:block; font-size:12px;">До чого прив'язана ця точка на клітинці? Для парканів/стін перетягни жовту крапку по контуру ромба — саме туди, де малюнок торкається землі. Для звичайних тайлів лишай крапку в центрі.</label>
     <div id="edgeAnchorWrap" style="position:relative; margin:8px auto 0; width:160px; height:160px; touch-action:none;">
       <svg id="edgeAnchorSvg" viewBox="0 0 160 160" style="width:160px; height:160px; display:block;">
@@ -280,6 +281,7 @@
       Застосувати цю точку прив'язки до всіх текстур у поточній папці
     </button>
     <div id="anchorApplyFolderMsg" style="display:none; font-size:11px; color:var(--rust); margin-top:4px;"></div>
+    </div>
     <div id="animFields" style="display:none; margin-top:6px;">
       <label id="variableFramesLabel" style="margin-top:0; display:none; align-items:center; gap:6px; font-size:12px;">
         <input type="checkbox" id="variableFramesEnabled"> Кадри різної ширини (напр. двері — відчинені виступають за одвірок)
@@ -315,6 +317,7 @@
       <button type="button" id="frameMarkFinish" class="btn-ok" style="padding:7px 14px; font-size:12px; border-radius:2px;" data-i18n="fmDoneBtn">✓ Готово</button>
     </div>
     <div id="fmCanvasWrap">
+      <div id="fmPivotPane"><div id="fmPivotTitle"></div></div>
       <canvas id="frameMarkCanvas"></canvas>
       <div id="fmPrevPanel">
         <canvas id="fmPrevCanvas"></canvas>
@@ -340,7 +343,8 @@
       <button type="button" id="fmAddFrame">+</button>
     </div>
     <div id="fmModeBar">
-      <button type="button" id="fmModePivot" class="active">📍 Pivot</button>
+      <button type="button" id="fmModeFrames" class="active">✂ Кадри</button>
+      <button type="button" id="fmModePivot">📍 Pivot</button>
       <button type="button" id="fmModeColl">🛡 Колізія</button>
     </div>
     <div id="fmCollBar">
@@ -359,13 +363,6 @@
       <div class="fm-info-group">Кадр <b id="fmInfoIdx">1</b> · X <b id="fmInfoX">0</b> · W <b id="fmInfoW">0</b>px <button type="button" class="fm-edit" id="fmEditWidth">✎</button></div>
       <div class="fm-info-group">Pivot X <b id="fmInfoPX">0</b> Y <b id="fmInfoPY">0</b> <button type="button" class="fm-edit" id="fmEditPivot">✎</button></div>
       <button type="button" id="fmDelFrame" data-i18n="fmDeleteFrameBtn">🗑 Видалити кадр</button>
-      <div class="fm-info-group fm-nudge-row">
-        <button type="button" id="fmNudgeLeft" class="pivot-nudge-btn">←</button>
-        <button type="button" id="fmNudgeUp" class="pivot-nudge-btn">↑</button>
-        <button type="button" id="fmNudgeDown" class="pivot-nudge-btn">↓</button>
-        <button type="button" id="fmNudgeRight" class="pivot-nudge-btn">→</button>
-        <span style="margin-left:4px; white-space:nowrap;">±1px pivot кадру</span>
-      </div>
     </div>
   </div>
 </div>
@@ -720,6 +717,7 @@ window.addEventListener('error', function(e){
 <script src="js/tools/terrain.js?v=20261203c"></script>
 <script src="js/ui/frame-mapper.js?v=20261203c"></script>
 <script src="js/ui/frame-collision.js?v=20261203c"></script>
+<script src="js/ui/frame-pivot.js?v=20261203c"></script>
 <script src="js/ui/house.js?v=20261203c"></script>
 <script src="js/ui/layers.js?v=20261203c"></script>
 <script src="js/ui/menu.js?v=20261203c"></script>

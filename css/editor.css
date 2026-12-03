@@ -231,11 +231,15 @@
   #fmInfoBar{ display:flex; align-items:center; gap:8px; justify-content:space-between; padding:8px 12px; background:var(--panel); border-top:1px solid var(--line); font-size:11px; color:var(--dim); flex-shrink:0; flex-wrap:wrap; }
   #fmInfoBar .fm-info-group{ display:flex; align-items:center; gap:4px; }
   #fmInfoBar b{ color:var(--text); font-weight:600; }
-  #fmInfoBar .fm-nudge-row{ flex-basis:100%; justify-content:center; }
   #fmInfoBar button.fm-edit{ background:var(--panel2); color:var(--dim); border:1px solid var(--line); border-radius:2px; padding:3px 6px; font-size:10px; }
   #fmModeBar{ display:flex; gap:6px; padding:6px 8px; background:var(--panel2); border-top:1px solid var(--line); flex-shrink:0; }
   #fmModeBar button, #fmCollBar button{ background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:2px; font-family:inherit; font-size:12px; }
   #fmModeBar button{ flex:1; padding:8px; }
+  #fmPivotPane{ display:none; position:absolute; top:0; right:0; bottom:0; left:0; overflow-y:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y; padding:8px 10px 24px; background:var(--bg); z-index:25; }
+  #fmPivotTitle{ font-size:12px; color:var(--amber); font-weight:700; margin-bottom:4px; }
+  #fmPivotPane #livePreviewCanvas{ max-width:340px; }
+  #fmScreen.fm-pivot #fmPivotPane{ display:block; }
+  #fmScreen.fm-pivot #frameMarkCanvas, #fmScreen.fm-pivot #fmZoomBar, #fmScreen.fm-pivot #fmInfoBar, #fmScreen.fm-pivot #fmPrevPanel{ display:none; }
   #fmModeBar button.active, #fmCollBar button.active{ border-color:var(--amber); color:var(--amber); }
   #fmCollBar{ display:none; flex-wrap:wrap; align-items:center; gap:5px; padding:6px 8px; background:var(--panel); border-top:1px solid var(--line); flex-shrink:0; }
   #fmCollBar button{ padding:7px 10px; }

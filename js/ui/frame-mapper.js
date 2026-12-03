@@ -3,11 +3,14 @@
 
   function openFrameMark(tile, existing){
     frameMarkTile = tile;
+    twFrameCollMigrate({ img:tile.img, frames:existing && existing.length ? existing : [] }); // старі колізії (від точки на землі) → у піксели текстури
     frameMarkList = (existing && existing.length)
-      ? existing.map(function(f){ return {x:f.x, w:f.w, pivotX:f.pivotX, pivotY:f.pivotY, collisions:fmCollCopyList(f.collisions)}; })
-      : [{ x:0, w:tile.img.naturalWidth, pivotX:0.5, pivotY:1, collisions:[] }];
+      ? existing.map(function(f){ return {x:f.x, w:f.w, pivotX:f.pivotX, pivotY:f.pivotY, collisions:fmCollCopyList(f.collisions), collTex:1}; })
+      : [{ x:0, w:tile.img.naturalWidth, pivotX:0.5, pivotY:1, collisions:[], collTex:1 }];
     fmSel = frameMarkList.length - 1;
-    fmMode = 'pivot'; fmCollDrag = null; fmCollSel = null; fmApplyModeUI();
+    fmPivotSaved = { x:pendingPivotX, y:pendingPivotY }; // pivot тайла в модалці — повернемо при закритті
+    fmPivotAttach();
+    fmMode = 'frames'; fmPivotBound = false; fmCollDrag = null; fmCollSel = null; fmApplyModeUI();
     fmPointers = {}; fmGesture = null;
     fmPrevZoom = 1; fmPrevPanX = 0; fmPrevPanY = 0; fmPrevPointers = {}; fmPrevGesture = null;
     frameMarkModal.style.display = 'flex';
@@ -66,7 +69,7 @@
     var f = frameMarkList[fmSel];
     if(f.w < 2){ toast(t('toastFrameTooNarrow')); return; }
     var w1 = Math.floor(f.w/2), w2 = f.w-w1;
-    var newFrame = { x:f.x+w1, w:w2, pivotX:f.pivotX, pivotY:f.pivotY, collisions:fmCollCopyList(f.collisions) };
+    var newFrame = { x:f.x+w1, w:w2, pivotX:f.pivotX, pivotY:f.pivotY, collisions:[], collTex:1 };
     f.w = w1;
     frameMarkList.splice(fmSel+1, 0, newFrame);
     fmSel = fmSel+1;
@@ -96,7 +99,7 @@
     for(var i=0;i<n;i++){
       var w = Math.round((iw*(i+1))/n) - used;
       var old = frameMarkList[i];
-      newList.push({ x:used, w:Math.max(1,w), pivotX: old?old.pivotX:0.5, pivotY: old?old.pivotY:1, collisions: old ? (old.collisions||[]) : [] });
+      newList.push({ x:used, w:Math.max(1,w), pivotX: old?old.pivotX:0.5, pivotY: old?old.pivotY:1, collisions: old ? (old.collisions||[]) : [], collTex:1 });
       used += w;
     }
     frameMarkList = newList;
@@ -192,6 +195,7 @@
     document.getElementById('fmDelFrame').style.visibility = frameMarkList.length<=1 ? 'hidden' : 'visible';
     renderFmTimeline();
     if(typeof updateFmPlacementPreview==='function') updateFmPlacementPreview();
+    if(fmMode === 'pivot') fmPivotSync(); // режим «Pivot»: pivot-пікер показує вибраний кадр
   }
   function fmDist(a,b){ return Math.hypot(b.x-a.x, b.y-a.y); }
   function fmCanvasPoint(e){

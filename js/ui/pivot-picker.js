@@ -69,8 +69,7 @@
     var stepRow = { x:c01.x-origin.x, y:c01.y-origin.y };
     var cellVerts = diamondVertices();
 
-    var iw = (tile.animFrames > 1) ? tile.img.naturalWidth / tile.animFrames : tile.img.naturalWidth;
-    var ih = tile.img.naturalHeight;
+    var sj = pvSubject(tile), iw = sj.iw, ih = sj.ih; // кадр з редактора кадрів або тайл цілком
     var ga = (pendingAnchorMode === 'edge') ? pointOnDiamond(pendingEdgeT) : { x:0, y:0 };
     var ax = ga.x, ay = ga.y;
     var x0 = Math.round(ax - iw*pendingPivotX), y0 = Math.round(ay - ih*pendingPivotY);
@@ -128,7 +127,7 @@
       lpDrawGridStamp(livePreviewCtx, cx, cy, isTarget, dispScale);
     });
 
-    livePreviewCtx.drawImage(tile.img, 0, 0, iw, ih, x0, y0, iw, ih);
+    livePreviewCtx.drawImage(tile.img, sj.sx, 0, iw, ih, x0, y0, iw, ih);
 
     livePreviewCtx.beginPath();
     livePreviewCtx.arc(ax, ay, 4/dispScale, 0, Math.PI*2);
@@ -177,6 +176,9 @@
     var dotY = pivotPickerImg.offsetTop + pendingPivotY * pivotPickerImg.clientHeight;
     pivotPickerDot.style.left = dotX + 'px';
     pivotPickerDot.style.top = dotY + 'px';
+    if(fmPivotBound && frameMarkList && frameMarkList.length){ // режим «Pivot» редактора кадрів: пікер править pivot вибраного кадру
+      var pf = frameMarkList[Math.min(fmSel, frameMarkList.length-1)]; pf.pivotX = pendingPivotX; pf.pivotY = pendingPivotY;
+    }
     var lineEl = document.getElementById('pivotPickerLine');
     if(lineEl) lineEl.style.top = dotY + 'px';
     updateLivePreview();
@@ -198,8 +200,7 @@
     // бути не повинно (крок завжди мінімум 1px джерела).
     var tile = project.tiles[renameTargetId];
     if(tile && tile.img && tile.img.naturalWidth){
-      var iw = (tile.animFrames > 1) ? tile.img.naturalWidth / tile.animFrames : tile.img.naturalWidth;
-      var ih = tile.img.naturalHeight;
+      var sj = pvSubject(tile), iw = sj.iw, ih = sj.ih;
       fx = Math.round(fx * iw) / iw;
       fy = Math.round(fy * ih) / ih;
     }
@@ -222,8 +223,7 @@
     var tile = project.tiles[renameTargetId];
     var iw = 1, ih = 1;
     if(tile && tile.img && tile.img.naturalWidth){
-      iw = (tile.animFrames > 1) ? tile.img.naturalWidth / tile.animFrames : tile.img.naturalWidth;
-      ih = tile.img.naturalHeight;
+      var sj = pvSubject(tile); iw = sj.iw; ih = sj.ih;
     }
     // {dx,dy} — напрямок, в який має зсунутись ВИДИМА текстура (не сирий pivot)
     var d = { up:[0,-1], down:[0,1], left:[-1,0], right:[1,0] }[dir];

@@ -138,7 +138,7 @@
     var list = [], used = 0;
     for(var i=0;i<n;i++){
       var w = Math.max(1, Math.round((iw*(i+1))/n) - used);
-      list.push({ x:used, w:w, pivotX:pendingPivotX, pivotY:pendingPivotY, collisions:[] });
+      list.push({ x:used, w:w, pivotX:pendingPivotX, pivotY:pendingPivotY, collisions:[], collTex:1 });
       used += w;
     }
     pendingVariableFrames = list;

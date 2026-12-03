@@ -4,19 +4,24 @@
 
    МОДЕЛЬ ДАНИХ. Кожен кадр tile.frames[i] може мати `collisions: [shape]`, де shape —
      {shape:'rect', x0,y0,x1,y1} | {shape:'circle', x,y,r} | {shape:'poly', pts:[{x,y}]}  (+ необовʼязковий type, типово solid).
-   Координати ЛОКАЛЬНІ: у пікселях при масштабі 1, відносно точки прив'язки обʼєкта на землі (anchor = p.x+ga.x, p.y+ga.y,
-   де ga = gridAnchorOffset(tile)) — тієї самої, у якій стоїть pivot. Порожній список = кадр прохідний.
-   На карті (і в експорті) локальні форми переводяться у світ з масштабом, віддзеркаленням, нахилом і поворотом обʼєкта —
-   у тому ж порядку, що й малювання в render(): масштаб → skew → flip → поворот → зсув до anchor. */
+   Координати ПРИВ'ЯЗАНІ ДО ТЕКСТУРИ: це пікселі спрайт-листа (X уздовж листа, Y від верху картинки) при масштабі 1.
+   Тому, коли pivot кадру чи його межі зсуваються, колізія їде разом з малюнком. На карті (і в експорті) форма
+   переводиться у світ так само, як малюється текстура: (піксель − pivot кадру) → масштаб → skew → flip → поворот →
+   зсув до точки прив'язки (p.x+ga.x, p.y+ga.y). Порожній список = кадр прохідний.
+   Ознака frame.collTex=1 означає «координати вже в пікселях текстури»; старі дані (від точки на землі) мігруються
+   автоматично (twFrameCollMigrate) без зміни положення на землі. */
 
   // Локальна форма кадру → світова форма розміщення p (координати округлені px()). rect без повороту/нахилу лишається rect.
-  function twFrameCollWorld(c, p, tile){
+  function twFrameCollWorld(c, p, tile, fi){
+    var fr = tile.frames[fi], ih = tile.img && tile.img.naturalHeight;
+    if(!fr || !ih) return null;
+    var ox = fr.x + fr.w*fr.pivotX, oy = ih*fr.pivotY; // піксель текстури, що стоїть у точці прив'язки
     var ga = gridAnchorOffset(tile), ax = p.x + ga.x, ay = p.y + ga.y;
     var sxS = p.scaleX || 1, syS = p.scaleY || 1, skew = p.skewX || 0;
     var fx = p.flipX ? -1 : 1, fy = p.flipY ? -1 : 1;
     var rot = (p.rotation || 0) * Math.PI / 180, cs = Math.cos(rot), sn = Math.sin(rot);
     function T(x, y){
-      var ux = x*sxS, uy = y*syS; ux += skew*uy; ux *= fx; uy *= fy;
+      var ux = (x-ox)*sxS, uy = (y-oy)*syS; ux += skew*uy; ux *= fx; uy *= fy;
       return { x: px(ax + ux*cs - uy*sn), y: px(ay + ux*sn + uy*cs) };
     }
     var out;
@@ -36,6 +41,25 @@
     if(c.type && c.type !== 'solid') out.type = c.type;
     return out;
   }
+  function fcShift(c, dx, dy){
+    if(c.shape === 'circle'){ c.x += dx; c.y += dy; }
+    else if(c.shape === 'poly'){ c.pts.forEach(function(q){ q.x += dx; q.y += dy; }); }
+    else { c.x0 += dx; c.x1 += dx; c.y0 += dy; c.y1 += dy; }
+  }
+  // Старий формат (до «колізія прив'язана до текстури»): координати від точки на землі. Переводимо в пікселі текстури
+  // за pivot кадру на цей момент — положення на землі не змінюється.
+  function twFrameCollMigrate(tile){
+    if(!tile || !tile.img || !tile.img.naturalHeight || !Array.isArray(tile.frames)) return;
+    var ih = tile.img.naturalHeight;
+    tile.frames.forEach(function(f){
+      if(f.collTex) return;
+      if(f.collisions && f.collisions.length){
+        var dx = Math.round(f.x + f.w*f.pivotX), dy = Math.round(ih*f.pivotY);
+        f.collisions.forEach(function(c){ fcShift(c, dx, dy); });
+      }
+      f.collTex = 1;
+    });
+  }
   function twTileHasFrameColl(tile){
     if(!tile || !hasVariableFrames(tile)) return false;
     for(var i=0; i<tile.frames.length; i++){ var cl = tile.frames[i].collisions; if(cl && cl.length) return true; }
@@ -48,9 +72,11 @@
     (project.placements || []).forEach(function(p){
       var tile = project.tiles[p.tileId];
       if(!twTileHasFrameColl(tile)) return;
+      twFrameCollMigrate(tile);
       tile.frames.forEach(function(f, fi){
         (f.collisions || []).forEach(function(c){
-          var w = twFrameCollWorld(c, p, tile);
+          var w = twFrameCollWorld(c, p, tile, fi);
+          if(!w) return;
           w.id = 'fc' + (n++); w.placementId = p.id; w.tileId = p.tileId; w.frame = fi;
           out.push(w);
         });
@@ -61,7 +87,7 @@
   // Показ на карті (разом з іншими колізіями, перемикач showCollisions): колізія ПОТОЧНОГО кадру кожного обʼєкта, бірюзовим.
   function drawFrameCollisionsOverlay(ctx){
     var withC = null;
-    for(var id in project.tiles){ if(twTileHasFrameColl(project.tiles[id])){ (withC = withC || {})[id] = true; } }
+    for(var id in project.tiles){ var tt = project.tiles[id]; twFrameCollMigrate(tt); if(twTileHasFrameColl(tt)){ (withC = withC || {})[id] = true; } }
     if(!withC) return;
     var W = ctx.canvas.width, H = ctx.canvas.height, m = 800;
     ctx.save();
@@ -72,10 +98,12 @@
       var sp = worldToScreen(p.x, p.y);
       if(sp.x < -m || sp.y < -m || sp.x > W+m || sp.y > H+m) return;
       if(getLayer(p.layerId).visible === false) return;
-      var f = tile.frames[getAnimFrameIndex(tile, p)] || tile.frames[0];
+      var fi = getAnimFrameIndex(tile, p); if(!tile.frames[fi]) fi = 0;
+      var f = tile.frames[fi];
       if(!f || !f.collisions) return;
       f.collisions.forEach(function(c){
-        var s = twFrameCollWorld(c, p, tile);
+        var s = twFrameCollWorld(c, p, tile, fi);
+        if(!s) return;
         if(s.shape === 'circle'){
           var cs = worldToScreen(s.x, s.y);
           ctx.beginPath(); ctx.arc(cs.x, cs.y, s.r*view.zoom, 0, Math.PI*2); ctx.fill(); ctx.stroke();
@@ -97,22 +125,31 @@
   function fmCollList(){ var f = frameMarkList[fmSel]; if(!f.collisions) f.collisions = []; return f.collisions; }
   function fmCollCopyList(list){ return JSON.parse(JSON.stringify(list || [])); }
   function fmCollAnchor(){ return (pendingAnchorMode === 'edge') ? pointOnDiamond(pendingEdgeT) : { x:0, y:0 }; }
+  // Піксель текстури кадру, що стоїть у точці прив'язки (його pivot) — від нього колізія «їде» разом з малюнком
+  function fmCollOrigin(f){ return { x:f.x + f.w*f.pivotX, y:frameMarkTile.img.naturalHeight*f.pivotY }; }
   function fmCollLocal(sp){
-    var w = fmPrevToImg(sp.x, sp.y), a = fmCollAnchor();
-    return { x:Math.round(w.x - a.x), y:Math.round(w.y - a.y) };
+    var w = fmPrevToImg(sp.x, sp.y), a = fmCollAnchor(), o = fmCollOrigin(frameMarkList[fmSel]);
+    return { x:Math.round(w.x - a.x + o.x), y:Math.round(w.y - a.y + o.y) }; // координати спрайт-листа
   }
+  // Режими редактора кадрів: 'frames' (межі кадрів) | 'pivot' (pivot-редактор кадру) | 'coll' (колізії кадру)
   function fmApplyModeUI(){
     var coll = (fmMode === 'coll');
     document.getElementById('fmScreen').classList.toggle('fm-coll', coll);
-    document.getElementById('fmModePivot').classList.toggle('active', !coll);
+    document.getElementById('fmScreen').classList.toggle('fm-pivot', fmMode === 'pivot');
+    document.getElementById('fmModeFrames').classList.toggle('active', fmMode === 'frames');
+    document.getElementById('fmModePivot').classList.toggle('active', fmMode === 'pivot');
     document.getElementById('fmModeColl').classList.toggle('active', coll);
     document.querySelectorAll('#fmCollBar button[data-tool]').forEach(function(b){ b.classList.toggle('active', b.dataset.tool === fmCollTool); });
   }
   function fmSetMode(mode){
-    fmMode = mode; fmCollDrag = null; fmCollSel = null; fmPrevGesture = null; fmPrevPointers = {};
+    fmMode = mode; fmPivotBound = (mode === 'pivot'); fmCollDrag = null; fmCollSel = null; fmPrevGesture = null; fmPrevPointers = {};
     fmApplyModeUI();
     fmPrevZoom = 1; fmPrevPanX = 0; fmPrevPanY = 0;
-    requestAnimationFrame(function(){ fmResizeCanvas(); fmPrevResizeCanvas(); renderFrameMark(); });
+    requestAnimationFrame(function(){
+      fmResizeCanvas(); fmPrevResizeCanvas();
+      if(mode === 'pivot'){ livePreviewZoom = 1; livePreviewPanX = 0; livePreviewPanY = 0; }
+      renderFrameMark();
+    });
   }
   function fmCollPath(ctx, c){
     ctx.beginPath();
@@ -207,7 +244,7 @@
     if(!cont){ toast('У цьому кадрі немає непрозорих пікселів'); return; }
     cont = simplifyClosed(cont, Math.max(1.5, Math.max(f.w, fh) / 48));
     if(cont.length < 3){ toast('Контур надто малий'); return; }
-    var pts = cont.map(function(q){ return { x:Math.round(q.x - f.w*f.pivotX), y:Math.round(q.y - fh*f.pivotY) }; });
+    var pts = cont.map(function(q){ return { x:Math.round(q.x + f.x), y:Math.round(q.y) }; }); // у пікселях спрайт-листа
     var shape = { shape:'poly', pts:pts };
     var bb = polyBBox(shape), area = polyArea(pts);
     if(!feet && area >= 0.94 * (bb.x1-bb.x0) * (bb.y1-bb.y0)) shape = { shape:'rect', x0:bb.x0, y0:bb.y0, x1:bb.x1, y1:bb.y1 };
@@ -221,7 +258,9 @@
     if(v === null) return;
     var k = parseInt(v) - 1;
     if(!(k >= 0 && k < n) || k === fmSel){ toast('Невірний номер кадру'); return; }
-    frameMarkList[fmSel].collisions = fmCollCopyList(frameMarkList[k].collisions);
+    var cp = fmCollCopyList(frameMarkList[k].collisions), shiftX = frameMarkList[fmSel].x - frameMarkList[k].x;
+    cp.forEach(function(c){ fcShift(c, shiftX, 0); }); // той самий вигляд, зсунутий на положення цього кадру в листі
+    frameMarkList[fmSel].collisions = cp;
     fmCollSel = null;
     renderFrameMark();
   }
@@ -234,14 +273,17 @@
   // Малювання поверх превʼю кадру на ромбі. ctx уже у світових координатах превʼю; (ax,ay) — точка прив'язки; ds — масштаб екрана.
   function fmCollDrawOverlay(ctx, ax, ay, ds){
     ctx.save();
-    ctx.translate(ax, ay);
-    var lw = 2/ds;
-    // колізії інших кадрів — бліді, як підказка
+    var lw = 2/ds, cur = fmCollOrigin(frameMarkList[fmSel]);
+    // колізії інших кадрів — бліді, як підказка (кожна від pivot свого кадру — так вони й збігаються в грі)
     frameMarkList.forEach(function(g, gi){
       if(gi === fmSel || !g.collisions) return;
+      var og = fmCollOrigin(g);
+      ctx.save(); ctx.translate(ax - og.x, ay - og.y);
       ctx.setLineDash([4/ds, 4/ds]); ctx.lineWidth = lw; ctx.strokeStyle = 'rgba(180,180,180,0.55)';
       g.collisions.forEach(function(c){ fmCollPath(ctx, c); ctx.stroke(); });
+      ctx.restore();
     });
+    ctx.translate(ax - cur.x, ay - cur.y); // далі — колізії вибраного кадру в пікселях його текстури
     ctx.setLineDash([]);
     var list = fmCollList();
     list.forEach(function(c){
