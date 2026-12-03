@@ -1,0 +1,51 @@
+name: Розпакувати архів
+on:
+  push:
+    paths: ["*.zip"]
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Розпакувати і замінити файли
+        run: |
+          set -e
+          ZIP=$(ls -1 ./*.zip 2>/dev/null | head -n 1 || true)
+          if [ -z "$ZIP" ]; then echo "Архіву в корені немає — нічого робити"; exit 0; fi
+
+          rm -rf /tmp/x && mkdir -p /tmp/x
+          unzip -q "$ZIP" -d /tmp/x
+          rm -rf /tmp/x/__MACOSX
+
+          # Файли лежать або в корені архіву, або в одній підпапці (TileWeaver-main/)
+          SRC="/tmp/x"
+          ONE=$(find /tmp/x -mindepth 1 -maxdepth 1)
+          if [ "$(echo "$ONE" | wc -l)" -eq 1 ] && [ -d "$ONE" ]; then SRC="$ONE"; fi
+
+          # Запобіжник: не той архів не знесе сайт
+          if [ ! -f "$SRC/index.html" ]; then
+            echo "У архіві немає index.html — зупиняюсь, сайт не чіпаю"; exit 1
+          fi
+
+          [ -f CNAME ] && cp CNAME /tmp/CNAME-keep || true
+
+          # Видаляємо старі файли, крім .git та .github (разом з самим архівом)
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name .github -exec rm -rf {} +
+
+          # Прибираємо .github та .git з архіву, щоб не зламати git push
+          rm -rf "$SRC/.github" "$SRC/.git"
+          cp -a "$SRC/." ./
+
+          # Домен не губимо, навіть якщо CNAME забули покласти в архів
+          if [ ! -f CNAME ] && [ -f /tmp/CNAME-keep ]; then cp /tmp/CNAME-keep CNAME; fi
+
+      - name: Зберегти
+        run: |
+          git config user.name "zip-unpack"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -m "Оновлення з архіву" || echo "Змін немає"
+          git push
