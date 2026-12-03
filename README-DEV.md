@@ -452,6 +452,10 @@ comparePlacements(a,b) = ((a.z||0)-(b.z||0)) || (a.y-b.y)
    (напр. розрахунок ширини для тіні: `hasVariableFrames(tile) ? tile.frames[0].w :
    img.naturalWidth/tile.animFrames`).
 
+**Рівні кадри через редактор кадрів (з v `20261203a`).** Кнопка `openFrameMarkUniformBtn` (`js/init/14-pivot-picker.js`) нарізає смугу на `animFrameCount` рівних кадрів з поточним pivot, вмикає `variableFramesEnabled` (чекбокс прихований) і відкриває `openFrameMark`. Так будь-яка анімація може мати окремий pivot на кадр. Старі тайли з `animFrames` без `frames` працюють по-старому.
+
+**Колізії кадрів (з v `20261203c`).** `tile.frames[i].collisions` — локальні форми відносно anchor (`p.x+ga.x, p.y+ga.y`), порядок перетворення до світу як у `render()`: масштаб → skew → flip → поворот → зсув (`twFrameCollWorld` у `js/ui/frame-collision.js`). Експорт: `serializeProject()` без `noImages` додає `frameCollisions` (`twBuildFrameCollisions`), поле похідне й при завантаженні не читається. Редактор — режим `fmMode==='coll'` у редакторі кадрів, превʼю (`fmPrevCanvas`) розтягується на всю область; жести: `fmPrevGesture.type==='coll'`. Playwright у цьому середовищі працює (`python3`, Chromium запускається) — можна тестувати реально.
+
 GIF **свідомо не підтримується** (canvas 2D не програє GIF-анімацію сам; підключення
 сторонньої бібліотеки розпаковки означало б першу зовнішню залежність у самодостатньому
 файлі) — якщо попросять "а зробіть GIF", нагадати про це рішення, не переписувати мовчки.
