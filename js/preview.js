@@ -89,14 +89,18 @@
       items.push({ p:p, z:p.z || 0, sy:sy, over:over, hit:pvOverlapsActor(pvBBox(p)) });
     });
     items.sort(function(a, b){ return (a.z - b.z) || (a.sy - b.sy); });
-    // Персонаж стає одразу після останньої текстури «під ним», що його перекриває; текстури «над ним», що його
-    // перекривають, але мали б стояти раніше за z, переходять після персонажа. Решта лишається суто за z.
+    // z між текстурами НЕ чіпаємо ніколи. Персонаж стає одразу після останньої текстури «під ним», що його перекриває.
+    // Якщо текстура «над ним» має менший z за ту, що під ним, вона лишається позаду персонажа: це конфлікт z/y
+    // (дані суперечать правилам), його видно в інфобоксі.
     var lastUnder = -1;
     items.forEach(function(it, i){ if(it.hit && !it.over) lastUnder = i; });
-    var out = [];
-    items.forEach(function(it, i){ if(i <= lastUnder && !(it.hit && it.over)) out.push(it.p); });
-    out.push(PV_ACTOR);
-    items.forEach(function(it, i){ if(i > lastUnder || (it.hit && it.over)) out.push(it.p); });
+    var out = [], conflicts = [];
+    if(lastUnder < 0) out.push(PV_ACTOR);
+    items.forEach(function(it, i){
+      out.push(it.p);
+      if(i === lastUnder) out.push(PV_ACTOR);
+      else if(i < lastUnder && it.hit && it.over) conflicts.push(it);
+    });
     // Що закриває персонажа: перші тайли ПІСЛЯ нього, що його перекривають (підлоги свого поверху й нижче не рахуємо).
     var cover = [], seen = false;
     for(var j = 0; j < out.length && cover.length < 2; j++){
@@ -111,6 +115,9 @@
     pvs.info = 'Ноги: ' + Math.round(pvs.x) + ', ' + Math.round(pvs.y) + ' · поверх ' + pvs.floor
       + (pvs.inside.length ? ' · у будинку ' + pvs.inside.join(', ') : ' · поза будинком')
       + '\n' + (cover.length ? 'Закриває: ' + cover.join('; ') : 'Нічого не закриває')
+      + (conflicts.length ? '\nКонфлікт z/y (мала б бути над ним, але z нижчий): ' + conflicts.slice(0, 3).map(function(c){
+          var tc = project.tiles[c.p.tileId]; return (tc && tc.name ? tc.name : c.p.tileId) + ' (Z ' + c.z + ', Y ' + Math.round(c.sy) + ')';
+        }).join('; ') : '')
       + (pvs.fallback ? '\nТег «Підлога» ще не поставлено: беру папки Ромби/Плита' : '');
     pvTileGround = null;
     var box = document.getElementById('pvInfoBox');
