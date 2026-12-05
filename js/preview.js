@@ -79,28 +79,33 @@
     var items = [];
     vis.forEach(function(p){
       if(p.group && inside[p.group] && (p.isRoof || pvFloorOf(p) > pvs.floor)) return; // сховано, як у грі
-      var fl = pvFloorOf(p), sy = pvSy(p), over;
-      if(fl === 1000) over = true;
+      var fl = pvFloorOf(p), sy = pvSy(p), over, always = false;
+      if(fl === 1000) { over = true; always = true; }
       else if(fl < pvs.floor) over = false;
-      else if(fl > pvs.floor) over = true;
-      else if(pvIsBeam(p, beamCache)) over = true;
+      else if(fl > pvs.floor) { over = true; always = true; }
+      else if(pvIsBeam(p, beamCache)) { over = true; always = true; }
       else if(pvIsGround(p)) over = false;
       else over = sy >= pvs.y;
-      items.push({ p:p, z:p.z || 0, sy:sy, over:over, hit:pvOverlapsActor(pvBBox(p)) });
+      items.push({ p:p, z:p.z || 0, sy:sy, over:over, always:always, hit:pvOverlapsActor(pvBBox(p)) });
     });
     items.sort(function(a, b){ return (a.z - b.z) || (a.sy - b.sy); });
-    // z між текстурами НЕ чіпаємо ніколи. Персонаж стає одразу після останньої текстури «під ним», що його перекриває.
-    // Якщо текстура «над ним» має менший z за ту, що під ним, вона лишається позаду персонажа: це конфлікт z/y
-    // (дані суперечать правилам), його видно в інфобоксі.
+    // z між текстурами головний. Персонаж стає одразу після останньої текстури «під ним», що його перекриває.
+    // Виняток: балка, дах і вищі поверхи ЗАВЖДИ над персонажем (тег важливіший за z): якщо така текстура торкається
+    // персонажа, вона малюється після нього (серед тих, що після нього, за z). Решта «над ним» за y, але з меншим z
+    // за ту, що під ним, лишається позаду персонажа: це конфлікт z/y, його видно в інфобоксі.
     var lastUnder = -1;
     items.forEach(function(it, i){ if(it.hit && !it.over) lastUnder = i; });
-    var out = [], conflicts = [];
+    var out = [], conflicts = [], late = [];
     if(lastUnder < 0) out.push(PV_ACTOR);
     items.forEach(function(it, i){
-      out.push(it.p);
-      if(i === lastUnder) out.push(PV_ACTOR);
-      else if(i < lastUnder && it.hit && it.over) conflicts.push(it);
+      if(i <= lastUnder){
+        if(it.hit && it.always) late.push(it); else out.push(it.p);
+        if(i === lastUnder) out.push(PV_ACTOR);
+        if(i < lastUnder && it.hit && it.over && !it.always) conflicts.push(it);
+      }
     });
+    late.concat(items.slice(lastUnder + 1)).sort(function(a, b){ return (a.z - b.z) || (a.sy - b.sy); })
+      .forEach(function(it){ out.push(it.p); });
     // Що закриває персонажа: перші тайли ПІСЛЯ нього, що його перекривають (підлоги свого поверху й нижче не рахуємо).
     var cover = [], seen = false;
     for(var j = 0; j < out.length && cover.length < 2; j++){
