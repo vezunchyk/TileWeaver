@@ -86,20 +86,28 @@
       else if(pvIsBeam(p, beamCache)) { over = true; always = true; }
       else if(pvIsGround(p)) over = false;
       else over = sy >= pvs.y;
-      items.push({ p:p, z:p.z || 0, sy:sy, over:over, always:always, hit:pvOverlapsActor(pvBBox(p)) });
+      var bb = pvBBox(p);
+      items.push({ p:p, z:p.z || 0, sy:sy, over:over, always:always, bb:bb, hit:pvOverlapsActor(bb) });
     });
     items.sort(function(a, b){ return (a.z - b.z) || (a.sy - b.sy); });
     // z між текстурами головний. Персонаж стає одразу після останньої текстури «під ним», що його перекриває.
-    // Виняток: балка, дах і вищі поверхи ЗАВЖДИ над персонажем (тег важливіший за z): якщо така текстура торкається
-    // персонажа, вона малюється після нього (серед тих, що після нього, за z). Решта «над ним» за y, але з меншим z
-    // за ту, що під ним, лишається позаду персонажа: це конфлікт z/y, його видно в інфобоксі.
+    // Балка, дах і вищі поверхи ЗАВЖДИ над персонажем: якщо така текстура торкається персонажа, вона малюється
+    // після нього. ВИНЯТОК: якщо над балкою за z лежить текстура, що її перекриває і стоїть під персонажем, балка
+    // поступається тегом і лишається під нею (і під персонажем), бо z між текстурами головніший. Це видно в інфобоксі.
+    function boxesOverlap(a, b){ return !(a.x1 <= b.x0 || a.x0 >= b.x1 || a.y1 <= b.y0 || a.y0 >= b.y1); }
     var lastUnder = -1;
     items.forEach(function(it, i){ if(it.hit && !it.over) lastUnder = i; });
     var out = [], conflicts = [], late = [];
     if(lastUnder < 0) out.push(PV_ACTOR);
     items.forEach(function(it, i){
       if(i <= lastUnder){
-        if(it.hit && it.always) late.push(it); else out.push(it.p);
+        var pull = it.hit && it.always;
+        if(pull){
+          for(var j = i + 1; j <= lastUnder; j++){
+            if(!items[j].always && boxesOverlap(items[j].bb, it.bb)){ pull = false; conflicts.push(it); break; }
+          }
+        }
+        if(pull) late.push(it); else out.push(it.p);
         if(i === lastUnder) out.push(PV_ACTOR);
         if(i < lastUnder && it.hit && it.over && !it.always) conflicts.push(it);
       }
@@ -120,7 +128,7 @@
     pvs.info = 'Ноги: ' + Math.round(pvs.x) + ', ' + Math.round(pvs.y) + ' · поверх ' + pvs.floor
       + (pvs.inside.length ? ' · у будинку ' + pvs.inside.join(', ') : ' · поза будинком')
       + '\n' + (cover.length ? 'Закриває: ' + cover.join('; ') : 'Нічого не закриває')
-      + (conflicts.length ? '\nКонфлікт z/y (мала б бути над ним, але z нижчий): ' + conflicts.slice(0, 3).map(function(c){
+      + (conflicts.length ? '\nКонфлікт z/y (мала б бути над ним, але z нижчий або її перекриває текстура під ним): ' + conflicts.slice(0, 3).map(function(c){
           var tc = project.tiles[c.p.tileId]; return (tc && tc.name ? tc.name : c.p.tileId) + ' (Z ' + c.z + ', Y ' + Math.round(c.sy) + ')';
         }).join('; ') : '')
       + (pvs.fallback ? '\nТег «Підлога» ще не поставлено: беру папки Ромби/Плита' : '');
