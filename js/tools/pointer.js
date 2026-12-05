@@ -30,6 +30,7 @@
     if(pointers.size===0){
       if(animTapTarget){ var atp = animTapTarget; animTapTarget = null; if(e.type==='pointerup' && !moved && tool==='pan') startPlacementAnim(atp); }
       var r = wrap.getBoundingClientRect();
+      if(areaDrag){ areaPointerUp(r, startPt); }
       if(mode==='dragMove'){ saveActiveProject(); }
       else if(mode==='dragMoveRect'){ saveActiveProject(); }
       else if(mode==='dragMovePoly'){ dragPts0=null; saveActiveProject(); }

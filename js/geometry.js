@@ -85,6 +85,8 @@
   } // id розміщення -> { t0: час старту (мс), dur: тривалість одного циклу (мс) }
   function getAnimFrameIndex(tile, p){
     if(!tile.animFrames || tile.animFrames < 2) return 0;
+    // Кадр, зафіксований кнопкою «Кадри» на панелі (p.animFrame, 0-based) — стоїть на місці, ігноруючи програвання
+    if(p && p.animFrame != null) return Math.max(0, Math.min(tile.animFrames-1, p.animFrame|0));
     if(!animUiOn || !p) return 0;
     // Галочка «Грати постійно» в налаштуваннях тайла — крутиться безперестанку (як було раніше)
     if(tile.animLoop) return Math.floor((Date.now() - animStartTime) / (tile.animFrameMs||150)) % tile.animFrames;

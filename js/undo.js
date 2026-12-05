@@ -7,7 +7,7 @@
    тому її можна перевіряти окремо. */
 (function(root){
   var LIMIT = 40;
-  var COLS = ['placements', 'collisions', 'spawns', 'layers'];
+  var COLS = ['placements', 'collisions', 'areas', 'spawns', 'layers'];
 
   // Копія обʼєкта, яка поводиться як після JSON-циклу (без undefined і функцій, NaN→null, вкладене клонується).
   // Додатково запамʼятовуємо список ключів і значень (ks/vs) — для дуже швидкого порівняння у same().

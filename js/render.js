@@ -317,6 +317,8 @@
       ctx.restore();
     }
 
+    drawAreasOverlay(ctx); // області (фіолетові, з назвами) — окремий перемикач showAreas, див. js/tools/areas.js
+
     if(showCollisions){
       project.collisions.forEach(function(s){
         var isSel = (selected && selected.type==='collision' && selected.id===s.id) || !!colMulti[s.id];

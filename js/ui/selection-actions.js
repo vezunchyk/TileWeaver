@@ -13,6 +13,7 @@
       if(Array.isArray(saved) && saved.length){
         if(saved.indexOf('houseSettings') < 0){ var gi = saved.indexOf('group'); saved.splice(gi >= 0 ? gi+1 : saved.length, 0, 'houseSettings'); }
         if(saved.indexOf('anim') < 0){ var ei = saved.indexOf('eye'); saved.splice(ei >= 0 ? ei+1 : 0, 0, 'anim'); }
+        if(saved.indexOf('frames') < 0){ var ai = saved.indexOf('anim'); saved.splice(ai >= 0 ? ai+1 : saved.length, 0, 'frames', 'framesAuto'); }
         return saved;
       }
     }catch(e){}

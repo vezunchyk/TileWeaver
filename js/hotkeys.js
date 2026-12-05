@@ -26,6 +26,7 @@
     render();
   }
   function deleteSelected(){
+    if(tool==='area' && areaSelId){ areaDelete(); return; }
     if(!selected) return;
     pushUndo();
     if(selected.type==='multi'){

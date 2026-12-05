@@ -181,7 +181,7 @@
       else if(t.gridAnchor){ tilesOut[id].gridAnchor = t.gridAnchor; }
     });
     var outData = { version:5, id:project.id, name:project.name, gridType:project.gridType, cellSize:project.cellSize, gridOver:project.gridOver!==false, lightDir:project.lightDir||'se', gridColor:project.gridColor||'#5a6446',
-      tiles:tilesOut, placements:project.placements, collisions:project.collisions, spawns:project.spawns,
+      tiles:tilesOut, placements:project.placements, collisions:project.collisions, areas:project.areas||[], spawns:project.spawns,
       layers:project.layers, activeLayerId:project.activeLayerId, autotileGroups:project.autotileGroups,
       tileFolders:project.tileFolders };
     // Колізії кадрів (frames[i].collisions у тайлах) — похідні дані для гри: світові форми кожного кадру кожного
@@ -300,6 +300,7 @@
     if(hasAnyAnimatedTile()) registerAnimatedTile();
     project.placements = data.placements || [];
     project.collisions = data.collisions || [];
+    project.areas = data.areas || []; // старі проєкти (до появи областей) не мають цього поля
     project.spawns = data.spawns || []; // старі проєкти (до появи точок спавну) просто не мають цього поля
     project.autotileGroups = data.autotileGroups || [];
     project.layers = (data.layers && data.layers.length) ? data.layers : [{id:'default', name:t('layerDefaultName')+' 1', visible:true, locked:false, baseZ:LAYER_Z_STEP}];
@@ -310,7 +311,9 @@
     var validLayerIds = {};
     project.layers.forEach(function(l){ validLayerIds[l.id] = true; });
     project.placements.forEach(function(p){ if(!p.layerId || !validLayerIds[p.layerId]) p.layerId = project.layers[0].id; });
-    var maxPid=0, maxCid=0, maxSid=0;
+    var maxPid=0, maxCid=0, maxSid=0, maxAid=0;
+    project.areas.forEach(function(a){ var n=parseInt((a.id||'').replace('a',''))||0; if(n>maxAid)maxAid=n; });
+    areaIdCounter = maxAid+1; areaSelId = null;
     project.placements.forEach(function(p){ var n=parseInt((p.id||'').replace('p',''))||0; if(n>maxPid)maxPid=n; });
     project.collisions.forEach(function(c){ var n=parseInt((c.id||'').replace('c',''))||0; if(n>maxCid)maxCid=n; });
     project.spawns.forEach(function(sp){ var n=parseInt((sp.id||'').replace('s',''))||0; if(n>maxSid)maxSid=n; });
@@ -329,12 +332,12 @@
   function createProject(name){
     flushSaveActiveProject(); // не втратити останні дебаунснуті зміни попереднього проєкту
     var id = 'proj_'+Date.now()+'_'+Math.random().toString(36).slice(2,7);
-    project = { id:id, name:name, gridType:'iso', cellSize:64, tiles:{}, placements:[], collisions:[], spawns:[],
+    project = { id:id, name:name, gridType:'iso', cellSize:64, tiles:{}, placements:[], collisions:[], areas:[], spawns:[],
       layers:[{id:'default', name:t('layerDefaultName')+' 1', visible:true, locked:false, baseZ:LAYER_Z_STEP}], activeLayerId:'default', autotileGroups:[],
       tileFolders:[] };
     activeFolderId = null;
     undoMgr.reset(); scheduleUndoWarm(); clipboard = null; currentStamp = null;
-    activeTileId = null; selected = null; spawnIdCounter = 1;
+    activeTileId = null; selected = null; spawnIdCounter = 1; areaIdCounter = 1; areaSelId = null;
     houseView.enabled = false; houseView.group = null; buildHouseViewBar();
     document.getElementById('projName').textContent = name;
     renderTileFolders();

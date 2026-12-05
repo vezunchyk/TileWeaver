@@ -10,7 +10,7 @@
     this.textContent = 'Поверх ' + pvs.floor;
     render();
   });
-  pvPtrs = new Map(), pvDrag = null, pvPan = null, pvPinch = null;
+  pvPtrs = new Map(), pvDrag = null, pvPan = null, pvPinch = null, pvTap = null;
   wrap.addEventListener('pointerdown', function(e){
     if(!pvs.on) return;
     if(e.target.closest && e.target.closest('#selPanel, #houseViewBar, #shadowPanel')) return;
@@ -19,10 +19,11 @@
     var q = pvLocal(e); pvPtrs.set(e.pointerId, q);
     if(pvPtrs.size === 1){
       if(pvHitActor(q.x, q.y)){ var w = screenToWorld(q.x, q.y); pvDrag = { dx: pvs.x - w.x, dy: pvs.y - w.y }; pvPan = null; }
-      else { pvPan = { x: q.x, y: q.y }; pvDrag = null; }
+      else { pvPan = { x: q.x, y: q.y }; pvDrag = null; var tw = screenToWorld(q.x, q.y); pvTap = { p: hitTestPlacement(tw.x, tw.y), x: q.x, y: q.y }; }
+      if(pvDrag) pvTap = null;
     } else if(pvPtrs.size === 2){
       var a = Array.from(pvPtrs.values()), mid = { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2 };
-      pvDrag = null; pvPan = null;
+      pvDrag = null; pvPan = null; pvTap = null;
       pvPinch = { d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1, zoom: view.zoom, w: screenToWorld(mid.x, mid.y) };
     }
   }, true);
@@ -30,6 +31,7 @@
     if(!pvs.on || !pvPtrs.has(e.pointerId)) return;
     e.stopImmediatePropagation(); e.preventDefault();
     var q = pvLocal(e); pvPtrs.set(e.pointerId, q);
+    if(pvTap && Math.hypot(q.x - pvTap.x, q.y - pvTap.y) > 8) pvTap = null; // зсув = панорама, а не тап
     if(pvPinch && pvPtrs.size >= 2){
       var a = Array.from(pvPtrs.values()), mid = { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2 };
       var d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1;

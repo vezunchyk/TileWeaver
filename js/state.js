@@ -13,6 +13,7 @@ var activeTileId, addTileBtn, alphaCache, animPlay, animStartTime, animTapTarget
 var areaSelect, autotileEditingId, autotileEditingSlots, autotileEditorModal, autotileGrid3x3;
 var autotileGroupsList, autotileListModal, autotilePickerTarget, autotileTilePickerGrid;
 var autotileTilePickerModal, canvas, clipboard, cloneAnchor, cloneBlockH, cloneBlockW, cloneCount, cloneDir;
+var toolArea, areaMode, areaDraft, areaSelId, areaDrag, showAreas, areaIdCounter;
 var cloneLineBar, cloneMode, colIdCounter, colMulti, colSelectMode, collisionFloor, collisionMode;
 var collisionType, ctx, currentStamp, dbRows, dragOrigin, dragOrigins, dragPts0, dragRectH, dragRectW;
 var dragTarget, draggingPanelPos, drawingShape, edgeAnchorCenterDot, edgeAnchorDot, edgeAnchorDragging;
@@ -86,13 +87,14 @@ var twBooted = false; // стає true в кінці js/init/27-core.js; до т
   }
   
   LAYER_Z_STEP = 10;
-  project = { id:null, name:'', gridType:'iso', cellSize:64, tiles:{}, placements:[], collisions:[], spawns:[],
+  project = { id:null, name:'', gridType:'iso', cellSize:64, tiles:{}, placements:[], collisions:[], areas:[], spawns:[],
     layers:[{id:'default', name:t('layerDefaultName')+' 1', visible:true, locked:false, baseZ:LAYER_Z_STEP}], activeLayerId:'default', autotileGroups:[],
     tileFolders:[] };
   activeFolderId = null;
   tileIdCounter = 1, placeIdCounter = 1, colIdCounter = 1, spawnIdCounter = 1;
   view = { zoom:1, panX:0, panY:0 };
   showGrid = true, showCollisions = true, snapOn = true;
+  showAreas = true; areaMode = 'rect'; areaDraft = null; areaSelId = null; areaDrag = null; areaIdCounter = 1; toolArea = null; // «Область» — див. js/tools/areas.js
   tool = 'place'; // place | pan | collision | clone | spawn
   // Режим перегляду будинку — стан РЕДАКТОРА, а не даних проєкту. Належність до будинку
   // (group/floor/isRoof) зберігається в самих placement, тут лише "що зараз показувати

@@ -12,7 +12,8 @@
   }
   function buildModeBar(){
     modeBar.innerHTML='';
-    if(tool==='collision'){
+    if(tool==='area'){ buildAreaBar(); }
+    else if(tool==='collision'){
       modeBar.style.display='flex';
       [['texture','colTexture'],['feet','colFeet'],['rect','colRect'],['circle','colCircle'],['iso','colIso']].forEach(function(m){
         var b=document.createElement('button'); b.textContent=t(m[1]); b.dataset.mode=m[0];
@@ -109,6 +110,9 @@
     document.getElementById('toolShadow').classList.toggle('active', tool==='shadow');
     buildShadowPanel();
     if(tool==='collision') showCollisions = true;
+    if(toolArea) toolArea.classList.toggle('active', tool==='area');
+    if(tool==='area'){ showAreas = true; var avt = document.getElementById('areaViewToggle'); if(avt) avt.classList.add('active'); }
+    if(tool!=='area'){ areaDrag = null; areaDraft = null; }
     buildModeBar(); buildCloneLineBar();
   }
 
@@ -124,6 +128,7 @@
       else if(s.shape==='poly'){ var fb = polyBBox(s); minX=Math.min(minX,fb.x0); maxX=Math.max(maxX,fb.x1); minY=Math.min(minY,fb.y0); maxY=Math.max(maxY,fb.y1); }
       else { minX=Math.min(minX,s.x0); maxX=Math.max(maxX,s.x1); minY=Math.min(minY,s.y0); maxY=Math.max(maxY,s.y1); }
     });
+    project.areas.forEach(function(s){ var ab = collisionBBox(s); minX=Math.min(minX,ab.x0); maxX=Math.max(maxX,ab.x1); minY=Math.min(minY,ab.y0); maxY=Math.max(maxY,ab.y1); });
     var w = maxX-minX || 1, h = maxY-minY || 1;
     var pad = 60;
         var z = Math.min((r.width-pad*2)/w, (r.height-pad*2)/h, 4);

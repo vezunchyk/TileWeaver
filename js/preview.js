@@ -42,6 +42,12 @@
     });
     return set;
   }
+  // Box обʼєкта для порядку малювання в «Перегляді»: для анімації з покадровими pivot — box ПОТОЧНОГО кадру (а не першого)
+  function pvBBox(p){
+    var tl = project.tiles[p.tileId];
+    if(tl && hasVariableFrames(tl)) return placementRenderBBox(p, getAnimFrameIndex(tl, p));
+    return placementBBox(p);
+  }
   function pvOverlapsActor(b){ return !(b.x0 >= pvs.x + PV_HALF_W || b.x1 <= pvs.x - PV_HALF_W || b.y0 >= pvs.y || b.y1 <= pvs.y - PV_H); }
   function pvBuildOrder(vis){
     pvTileGround = new Map();
@@ -51,7 +57,7 @@
     vis.forEach(function(p){
       if(p.group && inside[p.group] && (p.isRoof || pvFloorOf(p) > pvs.floor)) return; // сховано, як у грі
       var fk = pvFloorOf(p), g = groups[fk] || (groups[fk] = { under:[], stand:[] });
-      var it = { p:p, b:placementBBox(p), z:p.z || 0, sy:pvSy(p) };
+      var it = { p:p, b:pvBBox(p), z:p.z || 0, sy:pvSy(p) };
       (fk === 1000 || pvIsGround(p) ? g.under : g.stand).push(it);
     });
     var keys = Object.keys(groups).map(Number).sort(function(a, b){ return a - b; });
@@ -82,7 +88,7 @@
       if(!seen) continue;
       var q = out[j];
       if(pvFloorOf(q) <= pvs.floor && pvIsGround(q)) continue;
-      if(!pvOverlapsActor(placementBBox(q))) continue;
+      if(!pvOverlapsActor(pvBBox(q))) continue;
       var tq = project.tiles[q.tileId];
       cover.push((tq && tq.name ? tq.name : q.tileId) + ' (Z ' + (q.z || 0) + ', Y ' + Math.round(pvSy(q)) + ')');
     }
@@ -151,6 +157,9 @@
     pvPtrs.delete(e.pointerId);
     try{ wrap.releasePointerCapture(e.pointerId); }catch(err){}
     if(pvPtrs.size < 2) pvPinch = null;
-    if(pvPtrs.size === 0){ pvDrag = null; pvPan = null; }
+    if(pvPtrs.size === 0){
+      if(pvTap && pvTap.p && e.type === 'pointerup') startPlacementAnim(pvTap.p); // тап по анімованому обʼєкту — програти (як «Рука»)
+      pvTap = null; pvDrag = null; pvPan = null;
+    }
     else if(pvPtrs.size === 1){ var r = Array.from(pvPtrs.values())[0]; pvDrag = null; pvPan = { x: r.x, y: r.y }; }
   }

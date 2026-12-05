@@ -21,10 +21,10 @@
   PANEL_ACTION_ICONS = {
     eye:'👁', anim:'🎞', copy:'📋', move:'🖐', layer:'🔢', zUp:'▲', zDown:'▼', stamp:'🖨', autotile:'▦',
     group:'🏠', houseSettings:'🏠', selectHouse:'🔎', mirror:'↔', mirrorY:'↕',
-    rotate:'↻', precision:'🎯', shadow:'🌑', shadowOval:'⬭', lock:'🔒', unlockGroup:'🔓',
+    frames:'🎬', framesAuto:'↺', rotate:'↻', precision:'🎯', shadow:'🌑', shadowOval:'⬭', lock:'🔒', unlockGroup:'🔓',
     dup:'⧉', spawnEdit:'✎', ctype:'⛊', del:'🗑'
   };
-  PANEL_DEFAULT_ORDER = ['eye','anim','copy','move','layer','zUp','zDown','group','houseSettings','mirror','mirrorY','rotate',
+  PANEL_DEFAULT_ORDER = ['eye','anim','frames','framesAuto','copy','move','layer','zUp','zDown','group','houseSettings','mirror','mirrorY','rotate',
     'precision','shadow','shadowOval','stamp','autotile','lock','unlockGroup','selectHouse','dup','spawnEdit','ctype','del'];
   applyPanelSize();
   draggingPanelPos = false; // true, поки триває перетягування самої панелі (не обʼєкта) — updateSelPanel() не повинен в цей час перераховувати left/top під обʼєктом
@@ -514,6 +514,16 @@
         pushUndo();
         project.placements = project.placements.filter(function(pp){return pp.id!==p.id;}); selected=null; toast(t('toastDeleted'));
         render(); saveActiveProject();
+        return;
+      }
+      if(act==='frames' || act==='framesAuto'){
+        var ft = project.tiles[p.tileId];
+        if(!ft || !(ft.animFrames > 1)) return;
+        pushUndo();
+        if(act==='framesAuto') delete p.animFrame;
+        else p.animFrame = (((p.animFrame != null) ? p.animFrame|0 : 0) + 1) % ft.animFrames;
+        delete animPlay[p.id];
+        render(); saveActiveProject(); updateSelPanel();
         return;
       }
       pushUndo();

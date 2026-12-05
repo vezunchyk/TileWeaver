@@ -26,6 +26,7 @@
 
       animTapTarget = (tool === 'pan') ? hitTestPlacement(wpt.x, wpt.y) : null;
       if(tool === 'shadow'){ mode = 'tapPending'; return; } // тап = вибір обʼєкта, перетяг = камера
+      if(tool === 'area' && areaPointerDown(e, wpt, r)){ mode = null; return; } // «Область»: малювання/перетяг/ручки (js/tools/areas.js)
       // 1. ВИДІЛЕННЯ РАМКОЮ (МАЄ БУТИ ПЕРШИМ)
       if (tool === 'select') {
         mode = 'drawArea';
@@ -209,7 +210,7 @@
       
       mode='tapPending'; // 'stamp' (як і 'line') теж падає сюди — одна точка дотику, без малювання прямокутника/ромба
         } else if(pointers.size===2){
-      mode=null; drawingShape=null;
+      mode=null; drawingShape=null; areaCancel();
       var pts = Array.from(pointers.values());
       var dx = pts[0].x - pts[1].x;
       var dy = pts[0].y - pts[1].y;
@@ -254,6 +255,7 @@
     var dx2 = e.clientX-startPt.x, dy2 = e.clientY-startPt.y;
     if(Math.hypot(dx2,dy2) > THRESH) moved = true;
     var r = wrap.getBoundingClientRect();
+    if(tool==='area' && areaDrag && areaPointerMove(e)) return;
 
     if(mode==='dragMove' && dragTarget && dragOrigin && startWorldPt){
       var curWorld = screenToWorld(e.clientX-r.left, e.clientY-r.top);

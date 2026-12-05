@@ -269,6 +269,13 @@
           {key:'zDown', dataAct:'zDown', icon:'▼', title:'Опустити на 1'},
         ];
         itemsP.splice(1, 0, copyItem());
+        var ftile = project.tiles[p.tileId];
+        if(ftile && ftile.animFrames > 1){
+          // «Кадри»: кожен тап — наступний кадр (1/3 → 2/3 → 3/3 → 1/3). Кадр фіксується на цьому обʼєкті (p.animFrame).
+          var fcur = (p.animFrame != null) ? Math.max(0, Math.min(ftile.animFrames-1, p.animFrame|0)) : 0;
+          itemsP.splice(3, 0, {key:'frames', dataAct:'frames', icon:(fcur+1)+'/'+ftile.animFrames, style:'font-size:13px;'+(p.animFrame != null ? 'background:var(--rust); color:#fff;' : ''), title:'Кадри: тап — наступний кадр'});
+          if(p.animFrame != null) itemsP.splice(4, 0, {key:'framesAuto', dataAct:'framesAuto', icon:'↺', title:'Зняти фіксацію кадру (знову грає анімація)'});
+        }
         if(p.group){
           itemsP.push({key:'houseSettings', dataAct:'house-settings', icon:'🏠', title:'Налаштування будинку «'+p.group+'»: поверх, дах, тінь…', style:'background:var(--rust); color:#fff;'});
         } else {
