@@ -19,6 +19,25 @@
     return res;
   }
   function pvIsGround(p){ return pvIsFloorTag(p.tag) || pvTileIsGround(p.tileId); }
+  // Тег «балка»: на розміщенні, на тайлі або на папці тайла (включно з батьківськими). Така текстура завжди над персонажем.
+  function pvIsBeamTag(v){ return typeof v === 'string' && v.trim().toLowerCase() === 'балка'; }
+  function pvTileIsBeam(tileId, cache){
+    if(cache && cache.has(tileId)) return cache.get(tileId);
+    var t = project.tiles[tileId], res = false;
+    if(t){
+      if(pvIsBeamTag(t.tag)) res = true;
+      var fid = t.folderId;
+      for(var n=0; !res && fid && n<50; n++){
+        var f = (project.tileFolders||[]).find(function(x){ return x.id === fid; });
+        if(!f) break;
+        if(pvIsBeamTag(f.tag)) res = true;
+        fid = f.parentId;
+      }
+    }
+    if(cache) cache.set(tileId, res);
+    return res;
+  }
+  function pvIsBeam(p, cache){ return pvIsBeamTag(p.tag) || pvTileIsBeam(p.tileId, cache); }
   function pvFloorOf(p){ return p.isRoof ? 1000 : ((p.floor >= 1) ? Math.min(15, Math.floor(p.floor)) : 1); }
   function pvSy(p){ var t = project.tiles[p.tileId], ga = t ? gridAnchorOffset(t) : {x:0,y:0}; return ((p.sortY != null) ? p.sortY : p.y) + ga.y; }
   function pvAnyFloorTag(){
@@ -51,36 +70,33 @@
   function pvOverlapsActor(b){ return !(b.x0 >= pvs.x + PV_HALF_W || b.x1 <= pvs.x - PV_HALF_W || b.y0 >= pvs.y || b.y1 <= pvs.y - PV_H); }
   function pvBuildOrder(vis){
     pvTileGround = new Map();
+    var beamCache = new Map();
     var inside = pvInsideGroups();
     pvs.inside = Object.keys(inside);
-    var groups = {};
+    // Правило: z впорядковує текстури ТІЛЬКИ між собою. Персонаж з z справи не має: для кожної текстури вирішують
+    // поверх -> тег/y. Нижчий поверх — під, вищий — над, дах — завжди над; на одному поверсі: балка — над,
+    // підлога — під, решта за y (sy < y ніг — під, sy >= y ніг — над).
+    var items = [];
     vis.forEach(function(p){
       if(p.group && inside[p.group] && (p.isRoof || pvFloorOf(p) > pvs.floor)) return; // сховано, як у грі
-      var fk = pvFloorOf(p), g = groups[fk] || (groups[fk] = { under:[], stand:[] });
-      var it = { p:p, b:pvBBox(p), z:p.z || 0, sy:pvSy(p) };
-      (fk === 1000 || pvIsGround(p) ? g.under : g.stand).push(it);
+      var fl = pvFloorOf(p), sy = pvSy(p), over;
+      if(fl === 1000) over = true;
+      else if(fl < pvs.floor) over = false;
+      else if(fl > pvs.floor) over = true;
+      else if(pvIsBeam(p, beamCache)) over = true;
+      else if(pvIsGround(p)) over = false;
+      else over = sy >= pvs.y;
+      items.push({ p:p, z:p.z || 0, sy:sy, over:over, hit:pvOverlapsActor(pvBBox(p)) });
     });
-    var keys = Object.keys(groups).map(Number).sort(function(a, b){ return a - b; });
-    var byZY = function(a, b){ return (a.z - b.z) || (a.sy - b.sy); };
-    var target = null;
-    keys.forEach(function(k){ if(k !== 1000 && k <= pvs.floor) target = k; });
-    if(target === null){ var fl = keys.filter(function(k){ return k !== 1000; }); target = fl.length ? fl[0] : null; }
-    var out = [], placed = false;
-    keys.forEach(function(k){
-      var g = groups[k]; g.under.sort(byZY); g.stand.sort(byZY);
-      g.under.forEach(function(it){ out.push(it.p); });
-      var slot = g.stand.length;
-      if(k === target){
-        for(var i = 0; i < g.stand.length; i++){
-          var it = g.stand[i];
-          if(it.sy < pvs.y || !pvOverlapsActor(it.b)) continue;
-          slot = i; break;
-        }
-      }
-      g.stand.forEach(function(it, i){ if(k === target && i === slot){ out.push(PV_ACTOR); placed = true; } out.push(it.p); });
-      if(k === target && slot === g.stand.length){ out.push(PV_ACTOR); placed = true; }
-    });
-    if(!placed) out.push(PV_ACTOR);
+    items.sort(function(a, b){ return (a.z - b.z) || (a.sy - b.sy); });
+    // Персонаж стає одразу після останньої текстури «під ним», що його перекриває; текстури «над ним», що його
+    // перекривають, але мали б стояти раніше за z, переходять після персонажа. Решта лишається суто за z.
+    var lastUnder = -1;
+    items.forEach(function(it, i){ if(it.hit && !it.over) lastUnder = i; });
+    var out = [];
+    items.forEach(function(it, i){ if(i <= lastUnder && !(it.hit && it.over)) out.push(it.p); });
+    out.push(PV_ACTOR);
+    items.forEach(function(it, i){ if(i > lastUnder || (it.hit && it.over)) out.push(it.p); });
     // Що закриває персонажа: перші тайли ПІСЛЯ нього, що його перекривають (підлоги свого поверху й нижче не рахуємо).
     var cover = [], seen = false;
     for(var j = 0; j < out.length && cover.length < 2; j++){
