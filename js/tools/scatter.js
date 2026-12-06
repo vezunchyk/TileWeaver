@@ -50,6 +50,7 @@
     if(!placedPts.length) return;
     pushUndo();
     var fillZ = newPlacementZ(project.activeLayerId); // один z на всю операцію, як і в інших заливках
+    var _sf0 = project.placements.length;
     placedPts.forEach(function(pt){
       var tileId = folderTiles[Math.floor(Math.random()*folderTiles.length)];
       project.placements.push({
@@ -58,6 +59,7 @@
         flipX: scatterSettings.randomFlip ? (Math.random()<0.5) : false
       });
     });
+    stampFloorFrom(_sf0);
     render(); saveActiveProject();
     toast(t('toastScattered').replace('{n}', placedPts.length));
   }
@@ -67,7 +69,7 @@
     // Примусово округлюємо кожну координату, щоб уникнути субпіксельного мила
     return { 
       x: Math.round(x * view.zoom + view.panX), 
-      y: Math.round(y * view.zoom + view.panY) 
+      y: Math.round((y - w2sLift) * view.zoom + view.panY) 
     }; 
     }
   function worldToOffscreen(x, y, offPanX, offPanY){

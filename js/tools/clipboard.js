@@ -9,12 +9,13 @@
     var r = wrap.getBoundingClientRect();
     var center = screenToWorld(r.width/2, r.height/2);
     if(snapOn){ var sp = snapPoint(center.x, center.y); center = sp; }
+    center = { x:center.x, y:center.y + editFloorLift() }; // вставка кладе тайли на активний поверх у ті самі клітинки
     pushUndo();
     if(clipboard.type==='single'){
       var np = { id:'p'+(placeIdCounter++), tileId:clipboard.tileId, x:px(center.x), y:px(center.y), z:clipboard.z, layerId:project.activeLayerId, scaleX:clipboard.scaleX, scaleY:clipboard.scaleY, flipX:clipboard.flipX, flipY:clipboard.flipY, rotation:clipboard.rotation, skewX:clipboard.skewX };
       if(clipboard.group!=null) np.group = clipboard.group;
-      if(clipboard.floor!=null) np.floor = clipboard.floor;
-      if(clipboard.isRoof) np.isRoof = true;
+      stampFloor(np);
+      
       project.placements.push(np);
       selected = {type:'placement', id:np.id};
     } else if(clipboard.type==='multi'){
@@ -29,8 +30,8 @@
           if(!groupRemap[it.group]) groupRemap[it.group] = 'house_'+Date.now()+'_'+Math.random().toString(36).slice(2,7);
           np2.group = groupRemap[it.group];
         }
-        if(it.floor!=null) np2.floor = it.floor;
-        if(it.isRoof) np2.isRoof = true;
+        stampFloor(np2);
+        
         project.placements.push(np2); newIds.push(np2.id);
       });
       var xs = clipboard.items.map(function(it){return center.x+it.dx;});

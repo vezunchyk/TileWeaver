@@ -37,7 +37,8 @@
     (project.layers||[]).forEach(function(l){ if((l.baseZ||0) > maxBase) maxBase = l.baseZ||0; });
     return maxBase + LAYER_Z_STEP;
   }
-  function getHouseAlpha(p){
+  function getHouseAlpha(p){ var fa = floorShowAlpha(p); return fa === 0 ? 0 : fa * getHouseAlpha0(p); }
+  function getHouseAlpha0(p){
     if(!houseView.enabled || !houseView.group || p.group !== houseView.group) return 1;
     if(p.isRoof) return 0; // дах завжди ховаємо, поки дивимось всередину будинку
     if(p.floor == null) return 1; // елементи цього будинку без floor (ще не розмічені) — не чіпаємо

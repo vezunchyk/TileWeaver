@@ -26,6 +26,7 @@
 
   function endPointer(e){
     if(pointers.has(e.pointerId)) pointers.delete(e.pointerId);
+    if(mode === 'pivotDrag'){ if(pointers.size === 0){ mode = null; startPt = null; moved = false; pivotMarkerEnd(); } return; }
     if(pointers.size<2) pinchStart=null;
     if(pointers.size===0){
       if(animTapTarget){ var atp = animTapTarget; animTapTarget = null; if(e.type==='pointerup' && !moved && tool==='pan') startPlacementAnim(atp); }
@@ -87,7 +88,7 @@
             var rMin=Math.round(Math.min(c0p.r,c1p.r)), rMax=Math.round(Math.max(c0p.r,c1p.r));
             for(var cc=cMin; cc<=cMax; cc++) for(var rr2=rMin; rr2<=rMax; rr2++){
               var wp = cellToWorld(cc,rr2);
-              project.placements.push({ id:'p'+(placeIdCounter++), tileId:activeTileId, x:px(wp.x), y:px(wp.y), z:fillZ2, layerId:project.activeLayerId, scaleX:fs2.x, scaleY:fs2.y, flipX:false });
+              project.placements.push(stampFloor({ id:'p'+(placeIdCounter++), tileId:activeTileId, x:px(wp.x), y:px(wp.y), z:fillZ2, layerId:project.activeLayerId, scaleX:fs2.x, scaleY:fs2.y, flipX:false }));
             }
           } else if(drawingShape.shape==='diamondPreview'){
             var rad = drawingShape.radius;
@@ -95,7 +96,7 @@
               for(var ddr=-rad; ddr<=rad; ddr++){
                 if(Math.abs(ddc)+Math.abs(ddr) <= rad){
                   var wp2 = cellToWorld(drawingShape.c0+ddc, drawingShape.r0+ddr);
-                  project.placements.push({ id:'p'+(placeIdCounter++), tileId:activeTileId, x:px(wp2.x), y:px(wp2.y), z:fillZ2, layerId:project.activeLayerId, scaleX:fs2.x, scaleY:fs2.y, flipX:false });
+                  project.placements.push(stampFloor({ id:'p'+(placeIdCounter++), tileId:activeTileId, x:px(wp2.x), y:px(wp2.y), z:fillZ2, layerId:project.activeLayerId, scaleX:fs2.x, scaleY:fs2.y, flipX:false }));
                 }
               }
             }
@@ -109,7 +110,7 @@
         if(selected) selected = null;
       }
       else if(mode==='tapPending' && !moved){
-        var wpt = screenToWorld(startPt.x-r.left, startPt.y-r.top);
+        var wpt = screenToPlace(startPt.x-r.left, startPt.y-r.top);
         if(tool==='shadow'){ shadowTap(wpt.x, wpt.y); }
         else if(tool==='collision' && (collisionMode==='texture' || collisionMode==='feet')){
           var hitP = hitTestPlacement(wpt.x, wpt.y);
@@ -146,7 +147,7 @@
           for(var bcc=0; bcc<cloneBlockW; bcc++) for(var brr=0; brr<cloneBlockH; brr++){
             var bwp = cellToWorld(bc0+bcc, br0+brr);
             var bnp = { id:'p'+(placeIdCounter++), tileId:activeTileId, x:px(bwp.x), y:px(bwp.y), z:bz, layerId:project.activeLayerId, scaleX:1, scaleY:1, flipX:false };
-            project.placements.push(bnp); bIds.push(bnp.id); bxs.push(bnp.x); bys.push(bnp.y);
+            stampFloor(bnp); project.placements.push(bnp); bIds.push(bnp.id); bxs.push(bnp.x); bys.push(bnp.y);
           }
           selected = { type:'multi', ids:bIds, minX:Math.min.apply(null,bxs), maxX:Math.max.apply(null,bxs), minY:Math.min.apply(null,bys), maxY:Math.max.apply(null,bys), houseGroup:null };
           saveActiveProject();
@@ -172,8 +173,8 @@
               if(!groupRemapS[it.group]) groupRemapS[it.group] = 'house_'+Date.now()+'_'+Math.random().toString(36).slice(2,7);
               npS.group = groupRemapS[it.group];
             }
-            if(it.floor!=null) npS.floor = it.floor;
-            if(it.isRoof) npS.isRoof = true;
+            stampFloor(npS);
+            
             project.placements.push(npS); newIdsS.push(npS.id);
           });
           saveActiveProject();
@@ -183,7 +184,7 @@
           pushUndo();
           var placePt = snapOn ? snapPoint(wpt.x, wpt.y) : wpt;
           var fs3 = {x:1,y:1};
-          project.placements.push({ id:'p'+(placeIdCounter++), tileId:activeTileId, x:px(placePt.x), y:px(placePt.y), z:newPlacementZ(project.activeLayerId), layerId:project.activeLayerId, scaleX:fs3.x, scaleY:fs3.y, flipX:false });
+          project.placements.push(stampFloor({ id:'p'+(placeIdCounter++), tileId:activeTileId, x:px(placePt.x), y:px(placePt.y), z:newPlacementZ(project.activeLayerId), layerId:project.activeLayerId, scaleX:fs3.x, scaleY:fs3.y, flipX:false }));
           saveActiveProject();
         } else if(tool==='spawn'){
           // Точка спавну — один узагальнений інструмент для всього (ящики, гриби, патрони,

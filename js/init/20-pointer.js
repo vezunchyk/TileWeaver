@@ -15,14 +15,15 @@
   THRESH = 8;
 
     wrap.addEventListener('pointerdown', function(e){
-    if(e.target.closest && e.target.closest('#selPanel, #shadowPanel')) return;
+    if(e.target.closest && e.target.closest('#selPanel, #shadowPanel, #floorBar')) return;
     animTapTarget = null; // другий палець (щипок) скасовує тап
     try{ wrap.setPointerCapture(e.pointerId); }catch(err){}
     pointers.set(e.pointerId, {x:e.clientX,y:e.clientY});
     if(pointers.size===1){
       startPt = {x:e.clientX, y:e.clientY}; moved=false;
       var r = wrap.getBoundingClientRect();
-      var wpt = screenToWorld(e.clientX-r.left, e.clientY-r.top);
+      var wpt = screenToPlace(e.clientX-r.left, e.clientY-r.top);
+      if(tool === 'pan' && pivotMarkerDown(e, r)){ mode = 'pivotDrag'; return; } // маркер pivot / точка сортування
 
       animTapTarget = (tool === 'pan') ? hitTestPlacement(wpt.x, wpt.y) : null;
       if(tool === 'shadow'){ mode = 'tapPending'; return; } // тап = вибір обʼєкта, перетяг = камера
@@ -255,10 +256,11 @@
     var dx2 = e.clientX-startPt.x, dy2 = e.clientY-startPt.y;
     if(Math.hypot(dx2,dy2) > THRESH) moved = true;
     var r = wrap.getBoundingClientRect();
+    if(mode === 'pivotDrag'){ pivotMarkerMove(e, r); scheduleRender(); return; }
     if(tool==='area' && areaDrag && areaPointerMove(e)) return;
 
     if(mode==='dragMove' && dragTarget && dragOrigin && startWorldPt){
-      var curWorld = screenToWorld(e.clientX-r.left, e.clientY-r.top);
+      var curWorld = screenToPlace(e.clientX-r.left, e.clientY-r.top);
       var newX = dragOrigin.x + (curWorld.x - startWorldPt.x);
       var newY = dragOrigin.y + (curWorld.y - startWorldPt.y);
       if(snapOn){ var sp = snapPoint(newX,newY); dragTarget.x=px(sp.x); dragTarget.y=px(sp.y); }
@@ -266,7 +268,7 @@
       scheduleRender(); return;
     }
     if(mode==='resizeHandle' && resizeData){
-      var wpt2 = screenToWorld(e.clientX-r.left, e.clientY-r.top);
+      var wpt2 = screenToPlace(e.clientX-r.left, e.clientY-r.top);
       var d1 = Math.hypot(wpt2.x-resizeData.cx, wpt2.y-resizeData.cy) || 1;
       var factor = d1/resizeData.d0;
       if(resizeData.target.shape==='circle'){
@@ -293,7 +295,7 @@
       scheduleRender(); return;
     }
     if(mode==='rotateHandle' && rotateData){
-      var wptR = screenToWorld(e.clientX-r.left, e.clientY-r.top);
+      var wptR = screenToPlace(e.clientX-r.left, e.clientY-r.top);
       var angleRad = Math.atan2(wptR.x - rotateData.cx, -(wptR.y - rotateData.cy));
       var deg = angleRad * 180/Math.PI;
       if(deg < 0) deg += 360;
@@ -309,18 +311,18 @@
       scheduleRender(); return;
     }
     if(mode==='resizePolyVertex' && resizeData){
-      var wpv = screenToWorld(e.clientX-r.left, e.clientY-r.top);
+      var wpv = screenToPlace(e.clientX-r.left, e.clientY-r.top);
       resizeData.target.pts[resizeData.idx] = { x:px(wpv.x), y:px(wpv.y) };
       scheduleRender(); return;
     }
     if(mode==='dragMovePoly' && dragTarget && dragPts0 && startWorldPt){
-      var cwp = screenToWorld(e.clientX-r.left, e.clientY-r.top);
+      var cwp = screenToPlace(e.clientX-r.left, e.clientY-r.top);
       var pdx = px(cwp.x - startWorldPt.x), pdy = px(cwp.y - startWorldPt.y);
       dragTarget.pts = dragPts0.map(function(q){ return { x:q.x+pdx, y:q.y+pdy }; });
       scheduleRender(); return;
     }
     if(mode==='resizeCollisionRect' && resizeData){
-      var wpt3 = screenToWorld(e.clientX-r.left, e.clientY-r.top);
+      var wpt3 = screenToPlace(e.clientX-r.left, e.clientY-r.top);
       var s2 = resizeData.target;
       var rx = px(wpt3.x), ry = px(wpt3.y);
       if(resizeData.corner==='TL'){ s2.x0=rx; s2.y0=ry; }
@@ -330,7 +332,7 @@
       scheduleRender(); return;
     }
     if(mode==='dragMoveRect' && dragTarget && dragOrigin && startWorldPt){
-      var curWorld2 = screenToWorld(e.clientX-r.left, e.clientY-r.top);
+      var curWorld2 = screenToPlace(e.clientX-r.left, e.clientY-r.top);
       var nx0 = dragOrigin.x + (curWorld2.x - startWorldPt.x);
       var ny0 = dragOrigin.y + (curWorld2.y - startWorldPt.y);
       if(snapOn){ var sp2 = snapPoint(nx0,ny0); nx0=sp2.x; ny0=sp2.y; }
@@ -340,14 +342,14 @@
     }
         // МАЛЮВАННЯ РАМКИ
     if (mode === 'drawArea' && areaSelect) {
-        var wptA = screenToWorld(e.clientX-r.left, e.clientY-r.top);
+        var wptA = screenToPlace(e.clientX-r.left, e.clientY-r.top);
         areaSelect.x1 = wptA.x; areaSelect.y1 = wptA.y;
         scheduleRender(); return;
     }
     
     // ПЕРЕМІЩЕННЯ ВСІЄЇ ГРУПИ
     if (mode === 'multiDragMove' && dragOrigins && startWorldPt) {
-        var curWorld = screenToWorld(e.clientX-r.left, e.clientY-r.top);
+        var curWorld = screenToPlace(e.clientX-r.left, e.clientY-r.top);
         var ddx = curWorld.x - startWorldPt.x;
         var ddy = curWorld.y - startWorldPt.y;
         
@@ -376,7 +378,7 @@
         }
     
     if(mode==='drawShape' && drawingShape){
-      var wpt = screenToWorld(e.clientX-r.left, e.clientY-r.top);
+      var wpt = screenToPlace(e.clientX-r.left, e.clientY-r.top);
       if(drawingShape.shape==='circle'){
         var ddx=wpt.x-drawingShape.x, ddy=wpt.y-drawingShape.y;
         drawingShape.r = Math.max(2, Math.hypot(ddx,ddy));

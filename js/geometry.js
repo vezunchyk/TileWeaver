@@ -254,7 +254,7 @@
     }
     var w = iw * p.scaleX, h = ih * p.scaleY;
     var ga = gridAnchorOffset(tile);
-    var ax = p.x + ga.x, ay = p.y + ga.y;
+    var ax = p.x + ga.x, ay = p.y + ga.y - floorLift(p);
     var x0 = ax - w*pv.x, y0 = ay - h*pv.y;
     return { x0:x0, y0:y0, x1:x0+w, y1:y0+h, w:w, h:h, pv:pv };
   }
@@ -272,7 +272,7 @@
     var iw = f.w, ih = img.naturalHeight;
     var w = iw * p.scaleX, h = ih * p.scaleY;
     var ga = gridAnchorOffset(tile);
-    var ax = p.x + ga.x, ay = p.y + ga.y;
+    var ax = p.x + ga.x, ay = p.y + ga.y - floorLift(p);
     var x0 = ax - w*f.pivotX, y0 = ay - h*f.pivotY;
     return { x0:x0, y0:y0, x1:x0+w, y1:y0+h, w:w, h:h, pv:{x:f.pivotX,y:f.pivotY} };
   }
@@ -284,13 +284,8 @@
     return idx < 0 ? -1 : idx;
   }
 
+  // Порядок малювання тепер ЄДИНИЙ і живе в js/sort.js (SortRules) — його ж використовує гра.
+  // Тут лише обгортка для місць, де порівнюються два розміщення (вибір верхнього під пальцем тощо).
   function comparePlacements(a,b){
-    // z ТЕПЕР АБСОЛЮТНЕ число, а не "відносне до шару". Порядок малювання визначається
-    // ПРОСТО значенням p.z (і y як тайбрейк) — жодного додавання baseZ, жодних формул.
-    // baseZ шару — це лише "звідки почати" для НОВИХ обʼєктів на цьому шарі (baseZ+1),
-    // він більше ніяк не впливає на сортування вже існуючих обʼєктів. Якщо хтось вручну
-    // поставить обʼєкту на шарі 1 z=25, а на шарі 2 обʼєкти лишаться на z=21 — вони так і
-    // намалюються в порядку 21 раніше за 25, і це нормально: користувач сам вирішує z руками
-    // через "Змінити глибину", і сам відповідає за те, що вибрав.
-    return ((a.z||0)-(b.z||0)) || ((a.sortY!=null?a.sortY:a.y)-(b.sortY!=null?b.sortY:b.y));
+    return SortRules.compare(drawItem(a,0), drawItem(b,0));
   }

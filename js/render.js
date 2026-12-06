@@ -102,7 +102,7 @@
     function idxBox(p, o){
       var d = tileData(p.tileId); if(d === null) return false;
       var w = d.iw * p.scaleX, h = d.ih * p.scaleY;
-      var x0 = p.x + d.gax - w*d.pvx, y0 = p.y + d.gay - h*d.pvy, x1 = x0 + w, y1 = y0 + h;
+      var x0 = p.x + d.gax - w*d.pvx, y0 = p.y + d.gay - h*d.pvy - floorLift(p), x1 = x0 + w, y1 = y0 + h;
       if(d.extra > 0){ x0 -= d.extra; x1 += d.extra; }
       o[0] = x0; o[1] = y0; o[2] = x1; o[3] = y1; return true;
     }
@@ -135,7 +135,7 @@
         // Кадри з tile.frames можуть бути ширші за "офіційний" (перший) кадр — розширюємо межу
         // відсікання, інакше відчинені двері біля краю екрана могли б різко зникати/зʼявлятись.
         var vw = vd.iw * vp.scaleX, vh = vd.ih * vp.scaleY;
-        var vx0 = vp.x + vd.gax - vw*vd.pvx, vy0 = vp.y + vd.gay - vh*vd.pvy;
+        var vx0 = vp.x + vd.gax - vw*vd.pvx, vy0 = vp.y + vd.gay - vh*vd.pvy - floorLift(vp);
         var vx1 = vx0 + vw, vy1 = vy0 + vh;
         if(vd.extra > 0){ vx0 -= vd.extra; vx1 += vd.extra; }
         if(list){ // сторожа: якщо межі розійшлись з індексом — індекс застарів, цей кадр рахуємо без нього
@@ -154,10 +154,10 @@
     }
     var drawList;
     perfLastVisible = sorted.length;
-    if(pvs.on){ drawList = pvBuildOrder(sorted); } else { sorted.sort(comparePlacements); drawList = sorted; }
+    if(pvs.on){ drawList = pvBuildOrder(sorted); } else { drawList = sortPlacements(sorted); }
     if(project.gridOver === false) drawGrid(); // під текстурами
     drawList.forEach(function(p){
-      if(p === PV_ACTOR){ pvDrawActor(offCtx, pvs.x - worldX0, pvs.y - worldY0); return; }
+      if(p === PV_ACTOR){ pvDrawActor(offCtx, pvs.x - worldX0, pvs.y - pvLiftY() - worldY0); return; }
       var td = tileData(p.tileId);
       if(td === null) return;
       var tile = td.tile;
@@ -182,7 +182,7 @@
         frameW = td.anim ? tile.img.naturalWidth / tile.animFrames : tile.img.naturalWidth;
         sx = td.anim ? (frameIdx * frameW) : 0;
         bw = td.iw * p.scaleX; bh = td.ih * p.scaleY;
-        bx0 = p.x + td.gax - bw*td.pvx; by0 = p.y + td.gay - bh*td.pvy;
+        bx0 = p.x + td.gax - bw*td.pvx; by0 = p.y + td.gay - bh*td.pvy - floorLift(p);
         pvx = td.pvx; pvy = td.pvy;
       }
       var bx = Math.round(bx0) - worldX0, by = Math.round(by0) - worldY0;
@@ -307,6 +307,7 @@
       if(isMultiSel){ ctx.fillStyle = 'rgba(201,162,39,0.16)'; ctx.fillRect(rx0, ry0, w, h); }
       ctx.restore();
     });
+    drawPivotMarker(ctx); // маркер pivot = точка сортування (тягнеться на карті)
     // Рамка, якою виділяли, лишається видимою (і їде разом з обʼєктами), як у піксель-редакторах
     if(selected && selected.type === 'multi' && selected.rect){
       var rfP = placementById(selected.refId);
@@ -374,6 +375,7 @@
       });
     }
 
+    w2sLift = placeLift(); // попередній перегляд малювання лежить на площині активного поверху
     if(drawingShape){
       ctx.fillStyle = 'rgba(74,122,58,0.3)'; ctx.strokeStyle = '#4a7a3a'; ctx.lineWidth = 2;
       if(drawingShape.shape==='circle'){
@@ -404,6 +406,7 @@
       ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(ca.x, ca.y, 6, 0, Math.PI*2); ctx.stroke();
     }
+    w2sLift = 0;
         if (mode === 'drawArea' && areaSelect) {
         ctx.fillStyle = 'rgba(201, 162, 39, 0.2)';
         ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 1;

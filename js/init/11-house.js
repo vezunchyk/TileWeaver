@@ -16,7 +16,7 @@
     } else if(a === 'roof'){
       pushUndo();
       var allRoof = objs.every(function(o){ return !!o.isRoof; });
-      objs.forEach(function(o){ if(allRoof){ delete o.isRoof; } else { o.isRoof = true; delete o.floor; } });
+      objs.forEach(function(o){ if(allRoof){ delete o.isRoof; } else { o.isRoof = true; } });
       houseDone();
     } else if(a === 'view'){
       var fl = []; project.placements.forEach(function(o){ if(o.group === g && o.floor != null) fl.push(o.floor); });

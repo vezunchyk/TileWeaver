@@ -95,7 +95,7 @@
     for(var i=0;i<cloneCount;i++){
       var c = c0 + cloneDir.dc*i, r = r0 + cloneDir.dr*i;
       var wp = cellToWorld(c,r);
-      project.placements.push({ id:'p'+(placeIdCounter++), tileId:activeTileId, x:px(wp.x), y:px(wp.y), z:fillZ, layerId:project.activeLayerId, scaleX:fs.x, scaleY:fs.y, flipX:false });
+      project.placements.push(stampFloor({ id:'p'+(placeIdCounter++), tileId:activeTileId, x:px(wp.x), y:px(wp.y), z:fillZ, layerId:project.activeLayerId, scaleX:fs.x, scaleY:fs.y, flipX:false }));
     }
     cloneAnchor=null; render(); saveActiveProject();
   } // Для перетягування групи

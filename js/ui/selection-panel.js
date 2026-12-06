@@ -170,7 +170,7 @@
       // z тіні = z обʼєкта + власне зміщення. Якщо z тіні змінили вручну (кнопки ▲/▼), запамʼятовуємо різницю
       if(p.lastZ !== undefined && p.z !== p.lastZ) p.zOff = p.z - par.z;
       p.z = par.z + (p.zOff || 0); p.lastZ = p.z;
-      p.layerId = par.layerId; p.sortY = par.y - 0.5;
+      p.layerId = par.layerId; // порядок тіні визначає її клас (ТІНЬ), а не sortY
       var mem = null;
       if(p.shadowMembers){
         mem = p.shadowMembers.map(function(id){ return map[id]; }).filter(Boolean);

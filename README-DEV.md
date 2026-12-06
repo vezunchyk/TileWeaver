@@ -717,3 +717,14 @@ js/init/NN-*.js         код, що виконується при запуск�
 
 ## Області (js/tools/areas.js)
 `project.areas = [{ id:'aN', name, shape:'rect'|'circle'|'poly', ...геометрія }]` — іменовані зони без фізики. Стан інструмента (`areaMode`, `areaSelId`, `areaDrag`, `areaDraft`, `showAreas`) оголошено в `js/state.js`. Жести обробляє `areaPointerDown/Move/Up` (хуки в `js/init/20-pointer.js` та `endPointer` у `js/tools/pointer.js`), малювання — `drawAreasOverlay` у `render.js`. Експорт: поле `areas` у файлі проєкту.
+
+
+---
+
+## Нова модель (етапи 1-2): порядок малювання, поверхи, pivot
+
+- **Спільний код для гри:** `js/sort.js` (`SortRules`) без залежностей. Клас -> лінія `y` -> поверх -> `z` -> номер. `SortRules.liftY(floor, H)` = підйом поверху. Гра має підключати цей файл і малювати об'єкт у `y_малювання = y - liftY(floor, H)`, а сортувати по `y` БЕЗ підйому.
+- Класи: `підлога` (0), `тінь` (1, також будь-що з `shadowOf`), стоячі (2, типово, разом з персонажем), `балка`/«над гравцем» (3), дах `isRoof` (4). Клас береться з тега розміщення, тайла чи папки (`SortRules.classFromTag`).
+- Лінія сортування = `y + gridAnchor.y` (pivot). Окремого `sortY` більше немає.
+- Експорт містить `floorH`; у розміщень є `floor` і `isRoof`; у колізій `onFloor` (і `fromFloor`/`toFloor` для переходів).
+- `js/floors.js` — стан поверху (`editFloor`, `editRoof`, `floorShow`), панель, маркер pivot (`applyPivotShift`).

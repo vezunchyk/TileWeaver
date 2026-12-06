@@ -221,7 +221,7 @@
             pushUndo();
             var roofIds = selected.ids.map(function(id){ return placementById(id); }).filter(Boolean);
             var allRoofNow = roofIds.length > 0 && roofIds.every(function(o){ return !!o.isRoof; });
-            roofIds.forEach(function(pp){ if(allRoofNow){ delete pp.isRoof; } else { pp.isRoof = true; delete pp.floor; } });
+            roofIds.forEach(function(pp){ if(allRoofNow){ delete pp.isRoof; } else { pp.isRoof = true; } });
             toast(t('toastRoofToggled'));
         } else if (act === 'multi-shadow' || act === 'multi-shadowOval') {
             // ОДНА тінь для всієї групи: склеюємо всі виділені тайли в один силует і робимо з нього тінь.
@@ -388,7 +388,7 @@
       if(act==='roof'){
         pushUndo();
         p.isRoof = !p.isRoof;
-        if(p.isRoof) delete p.floor;
+        
         render(); saveActiveProject(); return;
       }
       if(act==='select-house'){

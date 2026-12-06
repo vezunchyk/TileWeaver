@@ -196,6 +196,7 @@
       removed = before - project.placements.length;
     }
     var z = newPlacementZ(project.activeLayerId);
+    var _sf0 = project.placements.length;
     for(var r = 0; r < H; r++) for(var c = 0; c < W; c++){
       var q = r*W + c, w = cellToWorld(c0 + c, r0 + r);
       project.placements.push({
@@ -203,6 +204,7 @@
         layerId: project.activeLayerId, scaleX: 1, scaleY: 1, flipX: plan.flip[q] === 1
       });
     }
+    stampFloorFrom(_sf0);
     render(); saveActiveProject();
     toast('🌱 Трава: ' + N + ' тайлів' + (removed ? ' (замінено ' + removed + ')' : ''));
   }

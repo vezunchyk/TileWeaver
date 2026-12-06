@@ -39,7 +39,45 @@
   }
   function pvIsBeam(p, cache){ return pvIsBeamTag(p.tag) || pvTileIsBeam(p.tileId, cache); }
   function pvFloorOf(p){ return p.isRoof ? 1000 : ((p.floor >= 1) ? Math.min(15, Math.floor(p.floor)) : 1); }
-  function pvSy(p){ var t = project.tiles[p.tileId], ga = t ? gridAnchorOffset(t) : {x:0,y:0}; return ((p.sortY != null) ? p.sortY : p.y) + ga.y; }
+  function pvSy(p){ var t = project.tiles[p.tileId], ga = t ? gridAnchorOffset(t) : {x:0,y:0}; return p.y + ga.y; } // лінія сортування = Y точки привʼязки (pivot), як у Unity
+  // ---- Клас малювання і елемент сортування (правило — у js/sort.js) ----
+  var dcMemo = null, dcFallback = false;
+  function tileDrawClass(tileId){
+    if(dcMemo && dcMemo.has(tileId)) return dcMemo.get(tileId);
+    var t = project.tiles[tileId], res = -1;
+    if(t){
+      res = SortRules.classFromTag(t.tag);
+      var fid = t.folderId;
+      for(var n=0; res < 0 && fid && n<50; n++){
+        var f = (project.tileFolders||[]).find(function(x){ return x.id === fid; });
+        if(!f) break;
+        res = SortRules.classFromTag(f.tag);
+        if(res < 0 && dcFallback && /^(ромби|плита)$/i.test(String(f.name||'').trim())) res = SortRules.CLS.FLOOR;
+        fid = f.parentId;
+      }
+    }
+    if(res < 0) res = SortRules.CLS.STAND;
+    if(dcMemo) dcMemo.set(tileId, res);
+    return res;
+  }
+  function drawClass(p){
+    var C = SortRules.CLS;
+    if(p.isRoof) return C.ROOF;
+    if(p.shadowOf) return C.SHADOW;
+    var c = SortRules.classFromTag(p.tag);
+    if(c < 0) c = tileDrawClass(p.tileId);
+    return (c === C.FLOOR && p.group) ? C.HFLOOR : c; // підлога будинку лежить над тінями
+  }
+  function drawItem(p, n){ return { p:p, cls:drawClass(p), y:pvSy(p), floor:pvFloorOf(p), z:p.z || 0, n:n }; }
+  function drawSortBegin(){ dcMemo = new Map(); dcFallback = pvs.on ? !!pvs.fallback : !pvAnyFloorTag(); }
+  function drawSortEnd(){ dcMemo = null; }
+  function sortPlacements(list){
+    drawSortBegin();
+    var items = list.map(function(p, i){ return drawItem(p, i); });
+    SortRules.sortItems(items);
+    drawSortEnd();
+    return items.map(function(it){ return it.p; });
+  }
   function pvAnyFloorTag(){
     if(project.placements.some(function(p){ return pvIsFloorTag(p.tag); })) return true;
     if(Object.keys(project.tiles).some(function(id){ return pvIsFloorTag(project.tiles[id].tag); })) return true;
@@ -57,7 +95,7 @@
       if(!p.group || p.isRoof || set[p.group]) return;
       if(pvFloorOf(p) !== pvs.floor || !pvIsGround(p)) return;
       var b = placementBBox(p), cx = (b.x0 + b.x1) / 2, cy = b.y0 + 16.5, hw = (b.x1 - b.x0) / 2, hh = 16.5;
-      if(Math.abs(pvs.x - cx) / (hw + 8) + Math.abs(pvs.y - cy) / (hh + 4) <= 1) set[p.group] = true;
+      if(Math.abs(pvs.x - cx) / (hw + 8) + Math.abs(pvs.y - pvLiftY() - cy) / (hh + 4) <= 1) set[p.group] = true;
     });
     return set;
   }
@@ -67,40 +105,24 @@
     if(tl && hasVariableFrames(tl)) return placementRenderBBox(p, getAnimFrameIndex(tl, p));
     return placementBBox(p);
   }
-  function pvOverlapsActor(b){ return !(b.x0 >= pvs.x + PV_HALF_W || b.x1 <= pvs.x - PV_HALF_W || b.y0 >= pvs.y || b.y1 <= pvs.y - PV_H); }
+  function pvLiftY(){ return SortRules.liftY(pvs.floor, floorH()); }
+  function pvOverlapsActor(b){ var ay = pvs.y - pvLiftY(); return !(b.x0 >= pvs.x + PV_HALF_W || b.x1 <= pvs.x - PV_HALF_W || b.y0 >= ay || b.y1 <= ay - PV_H); }
   function pvBuildOrder(vis){
     pvTileGround = new Map();
-    var beamCache = new Map();
+    drawSortBegin();
     var inside = pvInsideGroups();
     pvs.inside = Object.keys(inside);
-    var groups = {};
+    var items = [], n = 0;
     vis.forEach(function(p){
       if(p.group && inside[p.group] && (p.isRoof || pvFloorOf(p) > pvs.floor)) return; // сховано, як у грі
-      var fk = pvFloorOf(p), g = groups[fk] || (groups[fk] = { under:[], stand:[] });
-      var it = { p:p, b:pvBBox(p), z:p.z || 0, sy:pvSy(p), over:pvIsBeam(p, beamCache) };
-      (fk === 1000 || pvIsGround(p) ? g.under : g.stand).push(it);
+      items.push(drawItem(p, n++));
     });
-    var keys = Object.keys(groups).map(Number).sort(function(a, b){ return a - b; });
-    var byZY = function(a, b){ return (a.z - b.z) || (a.sy - b.sy); };
-    var target = null;
-    keys.forEach(function(k){ if(k !== 1000 && k <= pvs.floor) target = k; });
-    if(target === null){ var fl = keys.filter(function(k){ return k !== 1000; }); target = fl.length ? fl[0] : null; }
-    var out = [], placed = false;
-    keys.forEach(function(k){
-      var g = groups[k]; g.under.sort(byZY); g.stand.sort(byZY);
-      g.under.forEach(function(it){ out.push(it.p); });
-      var slot = g.stand.length;
-      if(k === target){
-        for(var i = 0; i < g.stand.length; i++){
-          var it = g.stand[i];
-          if((it.sy < pvs.y && !it.over) || !pvOverlapsActor(it.b)) continue; // тег «балка» ігнорує порівняння по y, як у грі
-          slot = i; break;
-        }
-      }
-      g.stand.forEach(function(it, i){ if(k === target && i === slot){ out.push(PV_ACTOR); placed = true; } out.push(it.p); });
-      if(k === target && slot === g.stand.length){ out.push(PV_ACTOR); placed = true; }
-    });
-    if(!placed) out.push(PV_ACTOR);
+    // Персонаж — звичайний СТОЯЧИЙ елемент: лінія сортування = Y ніг, поверх = поточний поверх.
+    // При повній рівності малюється після об'єктів (z дуже велике).
+    items.push({ p:PV_ACTOR, cls:SortRules.CLS.STAND, y:pvs.y, floor:pvs.floor, z:1e9, n:n });
+    SortRules.sortItems(items);
+    var out = items.map(function(it){ return it.p; });
+    drawSortEnd();
     // Що закриває персонажа: перші тайли ПІСЛЯ нього, що його перекривають (підлоги свого поверху й нижче не рахуємо).
     var cover = [], seen = false;
     for(var j = 0; j < out.length && cover.length < 2; j++){
@@ -168,7 +190,7 @@
   }
   function pvLocal(e){ var r = wrap.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
   function pvHitActor(sx, sy){
-    var f = worldToScreen(pvs.x, pvs.y), c = worldToScreen(pvs.x, pvs.y - 28);
+    var ly = pvs.y - pvLiftY(), f = worldToScreen(pvs.x, ly), c = worldToScreen(pvs.x, ly - 28);
     return Math.hypot(sx - f.x, sy - f.y) < 40 || Math.hypot(sx - c.x, sy - c.y) < 40;
   }
   function pvEnd(e){

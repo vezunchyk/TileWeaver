@@ -180,7 +180,7 @@
       if(typeof t.edgeAnchorT === 'number'){ tilesOut[id].edgeAnchorT = t.edgeAnchorT; }
       else if(t.gridAnchor){ tilesOut[id].gridAnchor = t.gridAnchor; }
     });
-    var outData = { version:5, id:project.id, name:project.name, gridType:project.gridType, cellSize:project.cellSize, gridOver:project.gridOver!==false, lightDir:project.lightDir||'se', gridColor:project.gridColor||'#5a6446',
+    var outData = { version:5, id:project.id, name:project.name, gridType:project.gridType, cellSize:project.cellSize, floorH:project.floorH||64, gridOver:project.gridOver!==false, lightDir:project.lightDir||'se', gridColor:project.gridColor||'#5a6446',
       tiles:tilesOut, placements:project.placements, collisions:project.collisions, areas:project.areas||[], spawns:project.spawns,
       layers:project.layers, activeLayerId:project.activeLayerId, autotileGroups:project.autotileGroups,
       tileFolders:project.tileFolders };
@@ -273,6 +273,7 @@
     undoMgr.reset(); scheduleUndoWarm(); clipboard = null; currentStamp = null;
     project.id = data.id; project.name = data.name;
     project.gridType = data.gridType || 'iso'; project.cellSize = data.cellSize || 64;
+    project.floorH = (data.floorH > 0) ? data.floorH : 64;
     project.gridOver = data.gridOver !== false;
     project.lightDir = SH_DIRS[data.lightDir] ? data.lightDir : 'se';
     project.gridColor = (typeof data.gridColor==='string' && /^#[0-9a-fA-F]{6}$/.test(data.gridColor)) ? data.gridColor : '#5a6446';
