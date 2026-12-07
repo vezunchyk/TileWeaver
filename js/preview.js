@@ -156,9 +156,56 @@
     c.beginPath(); c.arc(ox, oy, 3, 0, Math.PI * 2); c.fill(); c.stroke();
     c.restore();
   }
+  // ---- «Перегляд»: колізії. Галочка «Колізії» — персонаж (еліпс ніг) не заходить у суцільні колізії свого поверху ----
+  var PV_FOOT = [[0,0],[8,0],[-8,0],[0,4],[0,-4],[5.6,2.8],[-5.6,2.8],[5.6,-2.8],[-5.6,-2.8]];
+  function pvColliders(){
+    var fl = pvs.floor, out = [];
+    project.collisions.forEach(function(s){ if((s.type || 'solid') !== 'solid') return; if((s.onFloor || 1) !== fl) return; out.push(s); });
+    if(typeof twFrameCollWorld === 'function'){ // колізії поточного кадру анімованих обʼєктів (двері тощо)
+      project.placements.forEach(function(p){
+        var tile = project.tiles[p.tileId]; if(!twTileHasFrameColl(tile) || p.isRoof || pvFloorOf(p) !== fl) return;
+        var fi = getAnimFrameIndex(tile, p); if(!tile.frames[fi]) fi = 0;
+        (tile.frames[fi].collisions || []).forEach(function(c){ var w = twFrameCollWorld(c, p, tile, fi); if(w && (w.type || 'solid') === 'solid') out.push(w); });
+      });
+    }
+    return out;
+  }
+  function pvShapeHas(s, x, y){
+    if(s.shape === 'circle'){ var dx = x - s.x, dy = y - s.y; return dx*dx + dy*dy <= s.r*s.r; }
+    if(s.shape === 'poly') return pointInPoly(x, y, s.pts);
+    return x >= Math.min(s.x0, s.x1) && x <= Math.max(s.x0, s.x1) && y >= Math.min(s.y0, s.y1) && y <= Math.max(s.y0, s.y1);
+  }
+  function pvBlockedAt(cols, x, y){
+    for(var k = 0; k < PV_FOOT.length; k++) for(var i = 0; i < cols.length; i++) if(pvShapeHas(cols[i], x + PV_FOOT[k][0], y + PV_FOOT[k][1])) return true;
+    return false;
+  }
+  // Переміщення персонажа до (tx, ty): дрібними кроками; упирається в колізію й ковзає вздовж неї. Якщо вже стоїть усередині колізії — може вільно вийти.
+  function pvMoveTo(tx, ty){
+    if(!pvs.collide){ pvs.x = tx; pvs.y = ty; return; }
+    var cols = pvColliders();
+    if(!cols.length || pvBlockedAt(cols, pvs.x, pvs.y)){ pvs.x = tx; pvs.y = ty; return; }
+    var px = pvs.x, py = pvs.y, dx = tx - px, dy = ty - py;
+    var n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 2)), sx = dx / n, sy = dy / n;
+    for(var i = 0; i < n; i++){          // кроки по ~2px ВІД ПОТОЧНОЇ позиції: впирається й ковзає, крізь тонку стіну не телепортується
+      var nx = px + sx, ny = py + sy;
+      if(!pvBlockedAt(cols, Math.round(nx), Math.round(ny))){ px = nx; py = ny; }
+      else if(sx && !pvBlockedAt(cols, Math.round(nx), Math.round(py))){ px = nx; }
+      else if(sy && !pvBlockedAt(cols, Math.round(px), Math.round(ny))){ py = ny; }
+    }
+    pvs.x = Math.round(px); pvs.y = Math.round(py);
+  }
+  // Під час перевірки колізій показуємо їх на карті (і повертаємо як було, коли вимкнули)
+  function pvSyncCollView(){
+    var want = !!(pvs.on && pvs.collide);
+    if(want){ if(pvs.savedShowCol == null) pvs.savedShowCol = showCollisions; showCollisions = true; }
+    else if(pvs.savedShowCol != null){ showCollisions = pvs.savedShowCol; pvs.savedShowCol = null; }
+    var cv = document.getElementById('colViewToggle'); if(cv) cv.classList.toggle('active', !!showCollisions);
+  }
   function pvSetOn(on){
     pvs.on = on;
     var btn = document.getElementById('previewToggle'), fb = document.getElementById('pvFloorBtn'), box = document.getElementById('pvInfoBox');
+    var cb = document.getElementById('pvCollBtn'); if(cb) cb.style.display = on ? '' : 'none';
+    pvSyncCollView();
     if(btn) btn.classList.toggle('active', on);
     if(fb) fb.style.display = on ? '' : 'none';
     if(on){

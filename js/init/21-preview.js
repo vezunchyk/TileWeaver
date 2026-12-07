@@ -10,6 +10,12 @@
     this.textContent = 'Поверх ' + pvs.floor;
     render();
   });
+  pvs.collide = false;
+  document.getElementById('pvCollBtn').addEventListener('click', function(){
+    pvs.collide = !pvs.collide;
+    this.textContent = (pvs.collide ? '☑' : '☐') + ' Колізії'; this.classList.toggle('active', pvs.collide);
+    pvSyncCollView(); render();
+  });
   pvPtrs = new Map(), pvDrag = null, pvPan = null, pvPinch = null, pvTap = null;
   wrap.addEventListener('pointerdown', function(e){
     if(!pvs.on) return;
@@ -38,7 +44,7 @@
       view.zoom = Math.max(0.1, Math.min(32, pvPinch.zoom * d / pvPinch.d));
       view.panX = mid.x - pvPinch.w.x * view.zoom; view.panY = mid.y - pvPinch.w.y * view.zoom;
     } else if(pvDrag){
-      var w = screenToWorld(q.x, q.y); pvs.x = Math.round(w.x + pvDrag.dx); pvs.y = Math.round(w.y + pvDrag.dy);
+      var w = screenToWorld(q.x, q.y); pvMoveTo(Math.round(w.x + pvDrag.dx), Math.round(w.y + pvDrag.dy));
     } else if(pvPan){
       view.panX += q.x - pvPan.x; view.panY += q.y - pvPan.y; pvPan = { x: q.x, y: q.y };
     }

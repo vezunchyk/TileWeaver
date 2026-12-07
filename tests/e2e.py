@@ -87,5 +87,30 @@ with sync_playwright() as p:
     after=pg.evaluate("()=>{var p=project.placements[0];return {bb:placementBBox(p),sy:pvSy(p)}}")
     ok=lambda u,v: all(abs(u['bb'][k]-v['bb'][k])<0.01 for k in ('x0','y0','x1','y1'))
     print('7 picker shows marker point:',abs(pk['px']-before['t']['pv']['x'])<1e-9 and abs(pk['py']-before['t']['pv']['y'])<1e-9 and pk['ax']==before['t']['ax'] and pk['ay']==before['t']['ay'],'| apply-to-folder keeps image:',ok(before,mid),'| OK keeps image:',ok(before,after),'| sort line same:',before['sy']==after['sy'])
+
+    # 8. «Перегляд»: галочка «Колізії». Без галочки персонаж проходить крізь стіну, з галочкою упирається й ковзає
+    pg.evaluate("""()=>{project.placements.length=0;project.collisions.length=0;selected=null;tool='pan';
+      project.collisions.push({id:'c1',shape:'rect',x0:-200,y0:-20,x1:200,y1:20,type:'solid',onFloor:1});
+      project.collisions.push({id:'c2',shape:'rect',x0:-200,y0:100,x1:200,y1:140,type:'trigger',onFloor:1});
+      view.zoom=1;view.panX=215;view.panY=450;pvSetOn(true);pvs.x=0;pvs.y=-90;pvs.floor=1;render();}""")
+    vis=pg.evaluate("()=>document.getElementById('pvCollBtn').style.display")
+    def drag(x0,y0,x1,y1):
+        pg.mouse.move(x0,y0); pg.mouse.down(); pg.mouse.move(x1,y1,steps=25); pg.mouse.up(); pg.wait_for_timeout(120)
+    def actor_px():
+        return pg.evaluate("()=>{var f=worldToScreen(pvs.x,pvs.y-pvLiftY()),r=wrap.getBoundingClientRect();return {x:f.x+r.left,y:f.y+r.top}}")
+    a=actor_px(); drag(a['x'],a['y']-2,a['x'],a['y']+160)
+    free=pg.evaluate("()=>({x:pvs.x,y:pvs.y})")
+    pg.evaluate("()=>{pvs.x=0;pvs.y=-90;render();}")
+    pg.evaluate("()=>document.getElementById('pvCollBtn').click()")
+    st=pg.evaluate("()=>({txt:document.getElementById('pvCollBtn').textContent,collide:pvs.collide,show:showCollisions})")
+    a=actor_px(); drag(a['x'],a['y']-2,a['x']+40,a['y']+160)
+    blk=pg.evaluate("()=>({x:pvs.x,y:pvs.y,inside:pvBlockedAt(pvColliders(),pvs.x,pvs.y)})")
+    pg.evaluate("()=>{pvs.x=0;pvs.y=-90;pvs.floor=2;render();}")
+    a=actor_px(); drag(a['x'],a['y']-2,a['x'],a['y']+160)
+    other=pg.evaluate("()=>({y:pvs.y})")
+    pg.evaluate("()=>{pvs.floor=1;pvs.x=0;pvs.y=-90;document.getElementById('pvCollBtn').click();}")
+    off=pg.evaluate("()=>({collide:pvs.collide,show:showCollisions})")
+    print('8 button visible in preview:',vis=='', '| no tick: passed wall to y=',free['y'],'| ticked',st['txt'],'show collisions on:',st['show'],'| blocked at y=',blk['y'],'(wall starts at y=-20; feet reach 4px) x moved by slide:',blk['x'],'inside wall:',blk['inside'],'| other floor ignores wall, y=',other['y'],'| untick:',off)
+    pg.evaluate("()=>pvSetOn(false)")
     print('\n'.join(errs) or 'NO ERRORS')
     b.close()
