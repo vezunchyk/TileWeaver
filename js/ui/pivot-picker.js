@@ -71,7 +71,7 @@
 
     var sj = pvSubject(tile), iw = sj.iw, ih = sj.ih; // кадр з редактора кадрів або тайл цілком
     var ga = (pendingAnchorMode === 'edge') ? pointOnDiamond(pendingEdgeT) : { x:0, y:0 };
-    var ax = ga.x, ay = ga.y;
+    var ax = ga.x + pendingAncX, ay = ga.y + pendingAncY; // те саме, що малює карта: грань + зсув від маркера
     var x0 = Math.round(ax - iw*pendingPivotX), y0 = Math.round(ay - ih*pendingPivotY);
 
     // ціль + 4 сусіди (ліво/право/верх/низ) — щоб було видно, чи паркан лягає на спільну грань.
@@ -265,17 +265,26 @@
     updateEdgeAnchorDotPos();
   }
   function updateEdgeAnchorDotPos(){
-    if(pendingAnchorMode === 'edge'){
+    var hasAnc = !!(pendingAncX || pendingAncY);
+    if(pendingAnchorMode === 'edge' || hasAnc){
       var verts = edgeAnchorUIVerts || computeEdgeAnchorUIVerts();
-      var seg = pendingEdgeT * 4;
-      var i0 = Math.floor(seg) % 4, i1 = (i0+1) % 4, f = seg - Math.floor(seg);
-      var a = verts[i0], b = verts[i1];
-      var px = a.x + (b.x-a.x)*f, py = a.y + (b.y-a.y)*f;
+      var px, py;
+      if(pendingAnchorMode === 'edge'){
+        var seg = pendingEdgeT * 4;
+        var i0 = Math.floor(seg) % 4, i1 = (i0+1) % 4, f = seg - Math.floor(seg);
+        var a = verts[i0], b = verts[i1];
+        px = a.x + (b.x-a.x)*f; py = a.y + (b.y-a.y)*f;
+      } else { px = 80; py = 80; }
+      if(hasAnc){ // зсув від маркера: крапка стоїть там, де pivot реально лежить на карті
+        var wv = diamondVertices(), uiSc = (verts[1].x - verts[3].x) / ((wv[1].x - wv[3].x) || 1);
+        px += pendingAncX * uiSc; py += pendingAncY * uiSc;
+      }
       edgeAnchorDot.setAttribute('cx', px); edgeAnchorDot.setAttribute('cy', py);
       edgeAnchorDot.style.display = 'block';
       edgeAnchorCenterDot.setAttribute('fill', 'var(--dim)');
       var nearest4 = Math.round(pendingEdgeT*4)%4 === (pendingEdgeT*4) ? EDGE_ANCHOR_LABELS[pendingEdgeT] : null;
-      edgeAnchorStatus.textContent = nearest4 ? nearest4 : ('На грані — ' + Math.round(pendingEdgeT*400)/4 + '%');
+      edgeAnchorStatus.textContent = (pendingAnchorMode !== 'edge') ? 'Центр клітинки' : (nearest4 ? nearest4 : ('На грані — ' + Math.round(pendingEdgeT*400)/4 + '%'));
+      if(hasAnc) edgeAnchorStatus.textContent += ' · зсунуто маркером (' + pendingAncX + ', ' + pendingAncY + ')';
     } else {
       edgeAnchorDot.style.display = 'none';
       edgeAnchorCenterDot.setAttribute('fill', 'var(--amber)');
@@ -313,9 +322,9 @@
     // важко влучити саме в центр на маленькому тач-екрані.
     var dcx = px-80, dcy = py-80;
     if(dcx*dcx+dcy*dcy < 16*16){
-      pendingAnchorMode = 'center';
+      pendingAnchorMode = 'center'; pendingAncX = 0; pendingAncY = 0;
     } else {
-      pendingAnchorMode = 'edge';
+      pendingAnchorMode = 'edge'; pendingAncX = 0; pendingAncY = 0;
       pendingEdgeT = nearestEdgeT(px, py);
     }
     updateEdgeAnchorDotPos();
@@ -350,6 +359,7 @@
     } else {
       pendingAnchorMode = 'center'; pendingEdgeT = 0;
     }
+    pendingAncX = tile.ancDx || 0; pendingAncY = tile.ancDy || 0;
     renderEdgeAnchorSvg();
     pivotPickerImg.src = tile.dataURL;
     pivotPickerImg.onload = updatePivotDot;

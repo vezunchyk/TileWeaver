@@ -102,6 +102,7 @@
   // "звичайний тайл, без зсуву" (той самий режим, що раніше звався gridAnchor:'center').
   pendingAnchorMode = 'center'; // 'center' | 'edge'
   pendingEdgeT = 0;
+  pendingAncX = 0; pendingAncY = 0; // зсув точки прив'язки від маркера на карті (та сама точка, що й pivot)
   edgeAnchorSvg = document.getElementById('edgeAnchorSvg');
   edgeAnchorPoly = document.getElementById('edgeAnchorPoly');
   edgeAnchorDot = document.getElementById('edgeAnchorDot');
@@ -114,11 +115,11 @@
   document.getElementById('edgeAnchorWrap').addEventListener('pointermove', function(e){ if(edgeAnchorDragging) edgeAnchorFromEvent(e); });
   window.addEventListener('pointerup', function(){ edgeAnchorDragging = false; });
   document.getElementById('edgeAnchorCenterBtn').addEventListener('click', function(){
-    pendingAnchorMode = 'center'; updateEdgeAnchorDotPos();
+    pendingAncX = 0; pendingAncY = 0; pendingAnchorMode = 'center'; updateEdgeAnchorDotPos();
   });
   document.querySelectorAll('.edge-anchor-preset').forEach(function(btn){
     btn.addEventListener('click', function(){
-      pendingAnchorMode = 'edge'; pendingEdgeT = parseFloat(btn.dataset.t);
+      pendingAnchorMode = 'edge'; pendingEdgeT = parseFloat(btn.dataset.t); pendingAncX = 0; pendingAncY = 0;
       updateEdgeAnchorDotPos();
     });
   });

@@ -223,7 +223,8 @@
       tile.pivotX = pendingPivotX; tile.pivotY = pendingPivotY;
       if(pendingAnchorMode === 'edge'){ tile.edgeAnchorT = pendingEdgeT; delete tile.gridAnchor; }
       else { delete tile.edgeAnchorT; delete tile.gridAnchor; }
-    delete tile.ancDx; delete tile.ancDy; // нова точка прив'язки з налаштувань скидає зсув маркера
+      if(pendingAncX) tile.ancDx = pendingAncX; else delete tile.ancDx;
+      if(pendingAncY) tile.ancDy = pendingAncY; else delete tile.ancDy;
       delete tile.anchor; // мігруємо зі старого boolean-прапорця на явний pivot
       var pbtn = paletteEl.querySelector('.tile-btn[data-id="'+renameTargetId+'"]');
       if(pbtn) updatePaletteBtnThumb(pbtn, tile);
@@ -246,7 +247,8 @@
       project.tiles[id].pivotX = pendingPivotX; project.tiles[id].pivotY = pendingPivotY;
       if(pendingAnchorMode === 'edge'){ project.tiles[id].edgeAnchorT = pendingEdgeT; delete project.tiles[id].gridAnchor; }
       else { delete project.tiles[id].edgeAnchorT; delete project.tiles[id].gridAnchor; }
-      delete project.tiles[id].ancDx; delete project.tiles[id].ancDy;
+      if(pendingAncX) project.tiles[id].ancDx = pendingAncX; else delete project.tiles[id].ancDx;
+      if(pendingAncY) project.tiles[id].ancDy = pendingAncY; else delete project.tiles[id].ancDy;
       delete project.tiles[id].anchor;
       count++;
     });
