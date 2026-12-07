@@ -1,21 +1,21 @@
 /* js/sort.js — ЄДИНЕ правило порядку малювання. Без DOM і без залежностей від редактора:
    цей самий файл підключає гра, тож карта малюється однаково в редакторі й у грі.
 
-   Об'єкт для сортування (item): { cls, y, floor, z, n }
-     cls   — клас малювання (SortRules.CLS)
-     y     — лінія сортування = Y точки привʼязки (pivot) об'єкта на карті
-     floor — поверх (дах: 1000)
-     z     — «Order in Layer», лише для рівності
-     n     — порядковий номер (стабільність)
+   Об'єкт для сортування (item): { cls, group, floor, y, z, n }
+     cls   — клас з тега: ПІДЛОГА / ТІНЬ / (без тега) СТОЯЧИЙ / НАД ГРАВЦЕМ (балка)
+     group — група (будинок) або null. Поверх мають лише тайли з групою.
+     floor — поверх у групі (дах = 1000). Для тайла без групи не використовується.
+     y     — лінія сортування = Y точки привʼязки (pivot) на карті
+     z, n  — рівність: z, потім номер розміщення
 
-   Порядок:
-     1. Клас:  ПІДЛОГА (земля) < ТІНЬ < ПІДЛОГА БУДИНКУ (має group) < СТОЯЧІ (разом з персонажем) < НАД ГРАВЦЕМ < ДАХ
-        (підлога будинку над тінями: тінь від дерева чи від самого будинку не лягає всередину кімнати)
-     2. ПІДЛОГА, ТІНЬ, ПІДЛОГА БУДИНКУ: поверх, потім y
-     3. СТОЯЧІ, НАД ГРАВЦЕМ, ДАХ: лінія y, при рівній — поверх, потім z, потім номер
-   Тобто дерево перед будинком (більший y) перекриває і перший, і другий поверхи без жодних хаків. */
+   Правила:
+     1. Без групи: тег, потім y.            (земля під усім, «балка» над усім, решта за y)
+     2. Тайл групи проти тайлів ПОЗА його групою (і інших груп): лише y. Його тег і поверх тут не діють.
+     3. Тайли однієї групи між собою: поверх, потім тег, потім y.
+   Щоб правила 2 і 3 не давали «кола», сортуємо в два кроки: спершу все за правилами 1-2, потім тайли
+   кожної групи міняються місцями ЛИШЕ між своїми позиціями в цьому списку, за правилом 3. */
 (function(root){
-  var CLS = { FLOOR:0, SHADOW:1, HFLOOR:2, STAND:3, OVER:4, ROOF:5 };
+  var CLS = { FLOOR:0, SHADOW:1, STAND:2, OVER:3 };
 
   function norm(v){ return typeof v === 'string' ? v.trim().toLowerCase() : ''; }
 
@@ -28,15 +28,28 @@
     return -1;
   }
 
-  function compare(a, b){
-    if(a.cls !== b.cls) return a.cls - b.cls;
-    if(a.cls === CLS.FLOOR || a.cls === CLS.SHADOW || a.cls === CLS.HFLOOR){
-      return (a.floor - b.floor) || (a.y - b.y) || (a.z - b.z) || (a.n - b.n);
-    }
-    return (a.y - b.y) || (a.floor - b.floor) || (a.z - b.z) || (a.n - b.n);
+  // Крок 1: загальний порядок. Тайл групи для всіх, хто поза групою, — звичайний стоячий (лише y).
+  function globalCompare(a, b){
+    var ca = a.group ? CLS.STAND : a.cls, cb = b.group ? CLS.STAND : b.cls;
+    return (ca - cb) || (a.y - b.y) || (a.z - b.z) || (a.n - b.n);
   }
+  // Крок 2: порядок усередині групи — поверх, тег, y.
+  function groupCompare(a, b){
+    return (a.floor - b.floor) || (a.cls - b.cls) || (a.y - b.y) || (a.z - b.z) || (a.n - b.n);
+  }
+  // Порівняння двох об'єктів (для вибору верхнього під пальцем тощо)
+  function compare(a, b){ return (a.group && a.group === b.group) ? groupCompare(a, b) : globalCompare(a, b); }
 
-  function sortItems(items){ return items.sort(compare); }
+  function sortItems(items){
+    items.sort(globalCompare);
+    var slots = new Map();
+    items.forEach(function(it, i){ if(it.group){ var l = slots.get(it.group); if(!l) slots.set(it.group, l = []); l.push(i); } });
+    slots.forEach(function(idx){
+      var members = idx.map(function(i){ return items[i]; }).sort(groupCompare);
+      idx.forEach(function(i, k){ items[i] = members[k]; });
+    });
+    return items;
+  }
 
   // Підйом поверху вгору (px): H*(floor-1). Те саме рахує гра при малюванні.
   function liftY(floor, H){ var f = Math.max(1, Math.floor(floor || 1)); return (H > 0 ? H : 64) * (f - 1); }

@@ -1,11 +1,13 @@
-/* js/floors.js — Поверхи (висота H) і маркер pivot = точка сортування (як у Unity).
+/* js/floors.js — Поверхи (висота H) у групі-будинку і маркер pivot = точка сортування (як у Unity).
    Звичайний скрипт: спільна глобальна область. Лише оголошення — безпечно завантажувати до решти.
 
-   Модель: placement зберігає КООРДИНАТИ КЛІТИНКИ (x, y) + поверх floor. Малюється він піднятим на
-   H*(floor-1) пікселів вгору. Тому стіна 2-го поверху над стіною 1-го має ті самі x, y, а виглядає вище.
-   Лінія сортування = Y точки привʼязки (pivot) у координатах клітинки (див. js/sort.js).
+   Поверх мають ЛИШЕ тайли з групою. Тайл без групи поверху не має: він сортується за тегом і y (js/sort.js).
+   Тайл групи зберігає КООРДИНАТИ КЛІТИНКИ (x, y) + floor і малюється піднятим на H*(floor-1) px вгору.
+   Тому стіна 2-го поверху над стіною 1-го має ті самі x, y, а виглядає вище.
+   «Активна група» — як активний шар: нові тайли отримують її та активний поверх.
    Підказка: H краще брати кратним висоті ромба клітинки (cellSize/2), тоді сітка збігається на всіх поверхах. */
 
+var activeGroup = null;   // активна група (будинок), або null = «Без групи»
 var editFloor = 1;        // активний поверх (куди кладуться нові тайли)
 var editRoof = false;     // активний «Дах» (поверх над найвищим)
 var floorShow = 'all';    // 'all' | 'upto' (до активного) | 'only' (лише активний)
@@ -13,22 +15,27 @@ var w2sLift = 0;          // тимчасовий підйом для попер
 var pivotDrag = null;     // перетягування маркера pivot
 
 function floorH(){ return (typeof project !== 'undefined' && project && project.floorH > 0) ? project.floorH : 64; }
-function floorLift(p){ return SortRules.liftY(p.floor, floorH()); }
-function editFloorLift(){ return SortRules.liftY(editFloor, floorH()); }
+function floorLift(p){ return p.group ? SortRules.liftY(p.floor, floorH()) : 0; }
+function editFloorLift(){ return activeGroup ? SortRules.liftY(editFloor, floorH()) : 0; }
 function maxFloorUsed(){
   var m = 1;
-  project.placements.forEach(function(p){ if(!p.isRoof && p.floor > m) m = Math.min(15, Math.floor(p.floor)); });
+  project.placements.forEach(function(p){ if(activeGroup && p.group === activeGroup && !p.isRoof && p.floor > m) m = Math.min(15, Math.floor(p.floor)); });
   return m;
 }
 // Підйом, який діє на курсор: лише для інструментів, що КЛАДУТЬ тайли (Ставити, Клон)
 function placeLift(){ return (tool === 'place' || tool === 'clone') ? editFloorLift() : 0; }
 function screenToPlace(x, y){ var w = screenToWorld(x, y); w.y += placeLift(); return w; }
-// Нові тайли отримують активний поверх (дах — з прапорцем isRoof)
-function stampFloor(np){ np.floor = editFloor; if(editRoof) np.isRoof = true; else delete np.isRoof; return np; }
+// Нові тайли активної групи отримують групу й активний поверх (дах — з прапорцем isRoof).
+// Без активної групи тайл лишається без групи й без поверху; при копіюванні (src) він бере групу/поверх джерела.
+function stampFloor(np, src){
+  if(activeGroup){ np.group = activeGroup; np.floor = editFloor; if(editRoof) np.isRoof = true; else delete np.isRoof; }
+  else if(src){ if(np.group == null && src.group != null) np.group = src.group; if(src.floor != null) np.floor = src.floor; if(src.isRoof) np.isRoof = true; }
+  return np;
+}
 function stampFloorFrom(n0){ for(var i = n0; i < project.placements.length; i++) stampFloor(project.placements[i]); }
 // Режим показу поверхів у редакторі: Усі / До активного (нижчі 25%, вищі сховані) / Лише активний
 function floorShowAlpha(p){
-  if(floorShow === 'all') return 1;
+  if(floorShow === 'all' || !activeGroup || p.group !== activeGroup) return 1; // режим показу діє лише на тайли активної групи
   var f = p.isRoof ? 1000 : Math.max(1, Math.floor(p.floor || 1));
   var a = editRoof ? 1000 : editFloor;
   if(f === a) return 1;
@@ -36,7 +43,14 @@ function floorShowAlpha(p){
   return f < a ? 0.25 : 0;
 }
 
+function setActiveGroup(g){
+  activeGroup = g || null; editFloor = 1; editRoof = false; collisionFloor = 1;
+  if(typeof buildFloorBar === 'function') buildFloorBar();
+  if(typeof buildModeBar === 'function') buildModeBar();
+  render();
+}
 function setEditFloor(n, roof){
+  if(!activeGroup){ toast('Спершу обери групу (будинок) у панелі поверхів'); return; }
   editRoof = !!roof;
   editFloor = roof ? Math.min(15, maxFloorUsed() + 1) : Math.max(1, Math.min(15, n));
   collisionFloor = editFloor;                       // нові колізії теж на цьому поверсі
@@ -51,26 +65,52 @@ function askFloorH(){
   pushUndo(); project.floorH = v; render(); saveActiveProject(); buildFloorBar();
 }
 
+function groupList(){
+  var seen = {}, out = [];
+  project.placements.forEach(function(p){ if(p.group && !seen[p.group]){ seen[p.group] = 1; out.push(p.group); } });
+  return out;
+}
+function showGroupMenu(anchor){
+  var old = document.getElementById('groupMenu'); if(old){ old.remove(); return; }
+  var m = document.createElement('div'); m.id = 'groupMenu';
+  m.style.cssText = 'position:absolute; right:6px; top:44px; z-index:16; display:flex; flex-direction:column; gap:3px; background:rgba(20,18,12,0.95); padding:4px; border:1px solid #c9a227; border-radius:6px; max-height:50%; overflow:auto; min-width:150px;';
+  function item(label, fn){
+    var b = document.createElement('button'); b.textContent = label;
+    b.style.cssText = 'text-align:left; height:30px; padding:0 8px; border-radius:4px; border:1px solid #5a5238; font-size:13px; color:#e8d9a8; background:#2b2718;';
+    b.addEventListener('click', function(ev){ ev.stopPropagation(); m.remove(); fn(); });
+    m.appendChild(b);
+  }
+  item('Без групи', function(){ setActiveGroup(null); });
+  groupList().forEach(function(g){ item('🏠 ' + g, function(){ setActiveGroup(g); }); });
+  item('＋ Нова група', function(){
+    var n = prompt('Назва нової групи (будинку):', ''); if(n === null || !n.trim()) return;
+    setActiveGroup(n.trim());
+  });
+  wrap.appendChild(m);
+}
 function buildFloorBar(){
   var bar = document.getElementById('floorBar');
   if(!bar){
     bar = document.createElement('div'); bar.id = 'floorBar';
-    bar.style.cssText = 'position:absolute; right:6px; top:6px; z-index:15; display:flex; gap:3px; align-items:center; background:rgba(20,18,12,0.85); padding:3px; border:1px solid #4a4332; border-radius:6px; font-size:12px;';
     if(getComputedStyle(wrap).position === 'static') wrap.style.position = 'relative';
     wrap.appendChild(bar);
   }
+  bar.style.cssText = 'position:absolute; right:6px; top:6px; z-index:15; display:flex; gap:3px; align-items:center; background:rgba(20,18,12,0.85); padding:3px; border:1px solid ' + (activeGroup ? '#c9a227' : '#4a4332') + '; border-radius:6px; font-size:12px;';
   bar.innerHTML = '';
-  function btn(label, active, title, fn){
+  function btn(label, active, title, fn, disabled){
     var b = document.createElement('button'); b.textContent = label; b.title = title || '';
-    b.style.cssText = 'min-width:28px; height:28px; padding:0 6px; border-radius:4px; border:1px solid #5a5238; font-size:12px; color:' + (active ? '#111' : '#e8d9a8') + '; background:' + (active ? '#c9a227' : '#2b2718') + ';';
+    b.style.cssText = 'min-width:28px; height:28px; padding:0 6px; border-radius:4px; border:1px solid #5a5238; font-size:12px; color:' + (active ? '#111' : '#e8d9a8') + '; background:' + (active ? '#c9a227' : '#2b2718') + ';' + (disabled ? ' opacity:0.35;' : '');
     b.addEventListener('click', function(ev){ ev.stopPropagation(); fn(); });
     bar.appendChild(b); return b;
   }
+  var chip = btn(activeGroup ? '🏠 ' + (activeGroup.length > 14 ? activeGroup.slice(0, 13) + '…' : activeGroup) : 'Без групи ▾', !!activeGroup, 'Активна група (будинок): нові тайли отримають її та активний поверх', function(){ showGroupMenu(); });
+  chip.style.maxWidth = '130px'; chip.style.overflow = 'hidden'; chip.style.whiteSpace = 'nowrap';
+  var off = !activeGroup;
   var top = Math.max(2, maxFloorUsed(), editRoof ? 1 : editFloor);
-  for(var n = 1; n <= top; n++) (function(n){ btn(String(n), !editRoof && editFloor === n, 'Поверх ' + n, function(){ setEditFloor(n, false); }); })(n);
-  btn('+', false, 'Новий поверх', function(){ setEditFloor(Math.min(15, Math.max(maxFloorUsed(), editFloor) + 1), false); });
-  btn('Дах', editRoof, 'Дах (над найвищим поверхом)', function(){ setEditFloor(0, true); });
-  btn(floorShow === 'all' ? '👁 Усі' : (floorShow === 'upto' ? '👁 До акт.' : '👁 Лише'), floorShow !== 'all', 'Показ поверхів: усі / до активного / лише активний', cycleFloorShow);
+  for(var n = 1; n <= top; n++) (function(n){ btn(String(n), !off && !editRoof && editFloor === n, off ? 'Спершу обери групу' : 'Поверх ' + n, function(){ setEditFloor(n, false); }, off); })(n);
+  btn('+', false, off ? 'Спершу обери групу' : 'Новий поверх', function(){ setEditFloor(Math.min(15, Math.max(maxFloorUsed(), editFloor) + 1), false); }, off);
+  btn('Дах', !off && editRoof, off ? 'Спершу обери групу' : 'Дах (над найвищим поверхом)', function(){ setEditFloor(0, true); }, off);
+  btn(floorShow === 'all' ? '👁 Усі' : (floorShow === 'upto' ? '👁 До акт.' : '👁 Лише'), floorShow !== 'all', 'Показ поверхів активної групи: усі / до активного / лише активний', cycleFloorShow);
   btn('H' + floorH(), false, 'Висота поверху в пікселях', askFloorH);
 }
 

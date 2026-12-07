@@ -200,6 +200,7 @@
             });
             // Без цього панель не оновлювалась одразу — Поверх/Дах не зʼявлялись, поки не
             // перевиділиш обʼєкти заново. Тепер кнопки з'являються одразу після призначення.
+            if(ng !== '') setActiveGroup(ng);
             selected.houseGroup = ng==='' ? null : ng;
             toast(ng==='' ? 'Групу знято' : 'Групу призначено: '+ng);
             render(); saveActiveProject();
@@ -375,6 +376,7 @@
         if(ng2===null) return;
         pushUndo();
         if(ng2==='') delete p.group; else p.group = ng2;
+        if(ng2 !== '') setActiveGroup(ng2);
         render(); saveActiveProject(); return;
       }
       if(act==='floor'){

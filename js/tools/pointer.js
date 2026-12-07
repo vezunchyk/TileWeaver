@@ -173,7 +173,7 @@
               if(!groupRemapS[it.group]) groupRemapS[it.group] = 'house_'+Date.now()+'_'+Math.random().toString(36).slice(2,7);
               npS.group = groupRemapS[it.group];
             }
-            stampFloor(npS);
+            stampFloor(npS, it);
             
             project.placements.push(npS); newIdsS.push(npS.id);
           });

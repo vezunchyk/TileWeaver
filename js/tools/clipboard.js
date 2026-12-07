@@ -14,7 +14,7 @@
     if(clipboard.type==='single'){
       var np = { id:'p'+(placeIdCounter++), tileId:clipboard.tileId, x:px(center.x), y:px(center.y), z:clipboard.z, layerId:project.activeLayerId, scaleX:clipboard.scaleX, scaleY:clipboard.scaleY, flipX:clipboard.flipX, flipY:clipboard.flipY, rotation:clipboard.rotation, skewX:clipboard.skewX };
       if(clipboard.group!=null) np.group = clipboard.group;
-      stampFloor(np);
+      stampFloor(np, clipboard);
       
       project.placements.push(np);
       selected = {type:'placement', id:np.id};
@@ -30,7 +30,7 @@
           if(!groupRemap[it.group]) groupRemap[it.group] = 'house_'+Date.now()+'_'+Math.random().toString(36).slice(2,7);
           np2.group = groupRemap[it.group];
         }
-        stampFloor(np2);
+        stampFloor(np2, it);
         
         project.placements.push(np2); newIds.push(np2.id);
       });

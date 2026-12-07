@@ -61,14 +61,12 @@
     return res;
   }
   function drawClass(p){
-    var C = SortRules.CLS;
-    if(p.isRoof) return C.ROOF;
-    if(p.shadowOf) return C.SHADOW;
+    if(p.shadowOf) return SortRules.CLS.SHADOW;
     var c = SortRules.classFromTag(p.tag);
-    if(c < 0) c = tileDrawClass(p.tileId);
-    return (c === C.FLOOR && p.group) ? C.HFLOOR : c; // підлога будинку лежить над тінями
+    return c >= 0 ? c : tileDrawClass(p.tileId);
   }
-  function drawItem(p, n){ return { p:p, cls:drawClass(p), y:pvSy(p), floor:pvFloorOf(p), z:p.z || 0, n:n }; }
+  // Поверх має лише тайл із групою (дах = 1000). Без групи поверху немає.
+  function drawItem(p, n){ return { p:p, cls:drawClass(p), group:p.group || null, floor:p.group ? pvFloorOf(p) : 1, y:pvSy(p), z:p.z || 0, n:n }; }
   function drawSortBegin(){ dcMemo = new Map(); dcFallback = pvs.on ? !!pvs.fallback : !pvAnyFloorTag(); }
   function drawSortEnd(){ dcMemo = null; }
   function sortPlacements(list){
@@ -119,7 +117,8 @@
     });
     // Персонаж — звичайний СТОЯЧИЙ елемент: лінія сортування = Y ніг, поверх = поточний поверх.
     // При повній рівності малюється після об'єктів (z дуже велике).
-    items.push({ p:PV_ACTOR, cls:SortRules.CLS.STAND, y:pvs.y, floor:pvs.floor, z:1e9, n:n });
+    var actorGroup = null; for(var gk in inside){ if(inside[gk]){ actorGroup = gk; break; } } // всередині будинку персонаж належить його групі
+    items.push({ p:PV_ACTOR, cls:SortRules.CLS.STAND, group:actorGroup, floor:pvs.floor, y:pvs.y, z:1e9, n:n });
     SortRules.sortItems(items);
     var out = items.map(function(it){ return it.p; });
     drawSortEnd();
