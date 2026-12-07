@@ -100,12 +100,16 @@ function pivotMarkerDown(e, r){
   if(hasVariableFrames(tile)){ toast('Pivot кадрів — у редакторі кадрів'); return false; }
   pushUndo(); pivotDrag = { id: p.id }; return true;
 }
-// Зсув pivot тайла на (dpx, dpy) пікселів ЗОБРАЖЕННЯ; усі розміщення зсуваються так, щоб картинка лишилась на місці
+// Зсув pivot тайла на (dpx, dpy) пікселів ЗОБРАЖЕННЯ. Точка привʼязки тайла зсувається на ті самі (dpx, dpy)
+// (tile.ancDx/ancDy), тож картинка лишається на місці І нові розміщення стають так само, як старі.
+// Розміщення зі scale/поворотом/віддзеркаленням/нахилом дозсуваються на різницю (точна компенсація).
 function applyPivotShift(tileId, dpx, dpy){
   var tile = project.tiles[tileId]; if(!tile || !tile.img) return;
   var iw = tile.img.naturalWidth / (tile.animFrames > 1 ? tile.animFrames : 1), ih = tile.img.naturalHeight;
   var pv = tilePivot(tile);
   tile.pivotX = pv.x + dpx / iw; tile.pivotY = pv.y + dpy / ih;
+  tile.ancDx = (tile.ancDx || 0) + dpx; tile.ancDy = (tile.ancDy || 0) + dpy;
+  if(!tile.ancDx) delete tile.ancDx; if(!tile.ancDy) delete tile.ancDy;
   var moved = {};
   project.placements.forEach(function(q){
     if(q.tileId !== tileId) return;
@@ -113,7 +117,8 @@ function applyPivotShift(tileId, dpx, dpy){
     dx = dx + (q.skewX || 0) * dy;                                // skew, потім віддзеркалення, потім поворот — як у render()
     dx *= q.flipX ? -1 : 1; dy *= q.flipY ? -1 : 1;
     var rot = (q.rotation || 0) * Math.PI / 180, c = Math.cos(rot), s = Math.sin(rot);
-    var vx = c * dx - s * dy, vy = s * dx + c * dy;
+    var vx = c * dx - s * dy - dpx, vy = s * dx + c * dy - dpy;   // мінус те, що вже дала привʼязка тайла
+    if(Math.abs(vx) < 1e-6) vx = 0; if(Math.abs(vy) < 1e-6) vy = 0;
     q.x = Math.round(q.x + vx); q.y = Math.round(q.y + vy);
     moved[q.id] = { x: vx, y: vy };
   });

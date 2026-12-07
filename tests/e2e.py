@@ -50,5 +50,25 @@ with sync_playwright() as p:
     # 5. збереження/відновлення H
     r=pg.evaluate("""()=>{project.floorH=48; var d=JSON.parse(JSON.stringify(serializeProject())); return d.floorH}""")
     print('5 floorH saved',r)
+
+    # 6. СЦЕНАРІЙ «Рука vs налаштування»: тайл на грані ромба, зсув pivot маркером,
+    #    видалити й поставити заново — має стати точно так само
+    r=pg.evaluate("""()=>{
+      project.placements.length=0; setEditFloor(1,false); snapOn=true; view.zoom=1; view.panX=215; view.panY=500;
+      var u=project.tiles.wall; u.edgeAnchorT=0.5; u.pivotX=0.5; u.pivotY=1; delete u.ancDx; delete u.ancDy; activeTileId='wall'; tool='place'; render();
+      return {ok:1}}""")
+    box=pg.evaluate("()=>{var r=wrap.getBoundingClientRect();return {l:r.left,t:r.top}}")
+    cx,cy=box['l']+215, box['t']+330
+    pg.mouse.click(cx,cy); pg.wait_for_timeout(150)
+    a=pg.evaluate("()=>{var p=project.placements[0];return {bb:placementBBox(p),x:p.x,y:p.y,id:p.id}}")
+    pg.evaluate("()=>{tool='pan';selected={type:'placement',id:project.placements[0].id};render();}")
+    m=pg.evaluate("()=>{var p=project.placements[0],m=pivotMarkerScreen(p),r=wrap.getBoundingClientRect();return {x:m.x+r.left,y:m.y+r.top}}")
+    pg.mouse.move(m['x'],m['y']); pg.mouse.down(); pg.mouse.move(m['x']+6,m['y']-30,steps=5); pg.mouse.up(); pg.wait_for_timeout(150)
+    b2=pg.evaluate("()=>{var p=project.placements[0];return {bb:placementBBox(p),x:p.x,y:p.y,anc:[project.tiles.wall.ancDx,project.tiles.wall.ancDy]}}")
+    pg.evaluate("()=>{project.placements.length=0;selected=null;tool='place';activeTileId='wall';render();}")
+    pg.mouse.click(cx,cy); pg.wait_for_timeout(150)
+    c2=pg.evaluate("()=>{var p=project.placements[0];return {bb:placementBBox(p),x:p.x,y:p.y}}")
+    same=lambda u,v: all(abs(u['bb'][k]-v['bb'][k])<0.01 for k in ('x0','y0','x1','y1'))
+    print('6 edge tile; anchor shift',b2['anc'],'| image stayed after marker move:',same(a,b2),'| re-placed identical:',same(a,c2),'| stored p',(a['x'],a['y']),(b2['x'],b2['y']),(c2['x'],c2['y']))
     print('\n'.join(errs) or 'NO ERRORS')
     b.close()

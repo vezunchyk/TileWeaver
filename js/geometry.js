@@ -212,7 +212,15 @@
   //    збережені до появи edgeAnchorT; мапиться на ту саму вершину, що й раніше, без
   //    міграції даних на диску (просто рахується "на льоту" при кожному виклику).
   // 3) немає жодного з двох — 'center', зсув (0,0), як і завжди для звичайних тайлів.
+  // Повна точка привʼязки = базова (центр/грань ромба) + додатковий зсув тайла (ancDx, ancDy).
+  // Додатковий зсув зʼявляється, коли pivot-маркером на карті перетягують точку сортування:
+  // так НОВІ розміщення стають рівно так само, як і вже поставлені (картинка не стрибає).
   function gridAnchorOffset(tile){
+    var o = baseGridAnchorOffset(tile);
+    if(tile && (tile.ancDx || tile.ancDy)) return { x:o.x + (tile.ancDx || 0), y:o.y + (tile.ancDy || 0) };
+    return o;
+  }
+  function baseGridAnchorOffset(tile){
     if(!tile) return { x:0, y:0 };
     if(typeof tile.edgeAnchorT === 'number') return pointOnDiamond(tile.edgeAnchorT);
     var anchor = tile.gridAnchor;

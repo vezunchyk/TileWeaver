@@ -179,6 +179,7 @@
       else if(t.anchor === 'bottom'){ tilesOut[id].anchor = 'bottom'; } // старі тайли без pivot-редактора
       if(typeof t.edgeAnchorT === 'number'){ tilesOut[id].edgeAnchorT = t.edgeAnchorT; }
       else if(t.gridAnchor){ tilesOut[id].gridAnchor = t.gridAnchor; }
+      if(t.ancDx) tilesOut[id].ancDx = t.ancDx; if(t.ancDy) tilesOut[id].ancDy = t.ancDy;
     });
     var outData = { version:5, id:project.id, name:project.name, gridType:project.gridType, cellSize:project.cellSize, floorH:project.floorH||64, gridOver:project.gridOver!==false, lightDir:project.lightDir||'se', gridColor:project.gridColor||'#5a6446',
       tiles:tilesOut, placements:project.placements, collisions:project.collisions, areas:project.areas||[], spawns:project.spawns,
@@ -294,6 +295,7 @@
       else if(tl.anchor === 'bottom'){ project.tiles[id].anchor = 'bottom'; } // старі проєкти без pivot-редактора
       if(typeof tl.edgeAnchorT === 'number'){ project.tiles[id].edgeAnchorT = tl.edgeAnchorT; }
       else if(tl.gridAnchor){ project.tiles[id].gridAnchor = tl.gridAnchor; }
+      if(tl.ancDx) project.tiles[id].ancDx = tl.ancDx; if(tl.ancDy) project.tiles[id].ancDy = tl.ancDy;
       var n = parseInt(id.replace('t',''))||0; if(n>maxTid) maxTid=n;
     });
     tileIdCounter = maxTid+1;

@@ -223,6 +223,7 @@
       tile.pivotX = pendingPivotX; tile.pivotY = pendingPivotY;
       if(pendingAnchorMode === 'edge'){ tile.edgeAnchorT = pendingEdgeT; delete tile.gridAnchor; }
       else { delete tile.edgeAnchorT; delete tile.gridAnchor; }
+    delete tile.ancDx; delete tile.ancDy; // нова точка прив'язки з налаштувань скидає зсув маркера
       delete tile.anchor; // мігруємо зі старого boolean-прапорця на явний pivot
       var pbtn = paletteEl.querySelector('.tile-btn[data-id="'+renameTargetId+'"]');
       if(pbtn) updatePaletteBtnThumb(pbtn, tile);
@@ -245,6 +246,7 @@
       project.tiles[id].pivotX = pendingPivotX; project.tiles[id].pivotY = pendingPivotY;
       if(pendingAnchorMode === 'edge'){ project.tiles[id].edgeAnchorT = pendingEdgeT; delete project.tiles[id].gridAnchor; }
       else { delete project.tiles[id].edgeAnchorT; delete project.tiles[id].gridAnchor; }
+      delete project.tiles[id].ancDx; delete project.tiles[id].ancDy;
       delete project.tiles[id].anchor;
       count++;
     });
