@@ -118,8 +118,10 @@
              pushUndo();
             var b = opaqueWorldBBox(hitP); // лише непрозорий контент, без прозорого фону
             var polyT = opaqueWorldPoly(hitP, collisionMode==='feet');
+            var lfT = floorLift(hitP); // тайл піднятого поверху намальований вище, а колізія лежить у координатах клітинки
+            if(polyT) polyT = polyT.map(function(q){ return { x:q.x, y:q.y + lfT }; });
             var newCollT = polyT ? {id:'c'+(colIdCounter++), shape:'poly', pts:polyT, type:collisionType}
-              : {id:'c'+(colIdCounter++), shape:'rect', x0:px(b.x0),y0:px(b.y0),x1:px(b.x1),y1:px(b.y1), type:collisionType};
+              : {id:'c'+(colIdCounter++), shape:'rect', x0:px(b.x0),y0:px(b.y0 + lfT),x1:px(b.x1),y1:px(b.y1 + lfT), type:collisionType};
             newCollT.onFloor = collisionFloor; project.collisions.push(newCollT);
             if(collisionType!=='solid') promptCollisionMeta(newCollT);
             saveActiveProject();

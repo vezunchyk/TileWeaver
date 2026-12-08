@@ -23,7 +23,16 @@ function maxFloorUsed(){
   return m;
 }
 // Підйом, який діє на курсор: лише для інструментів, що КЛАДУТЬ тайли (Ставити, Клон)
-function placeLift(){ return (tool === 'place' || tool === 'clone') ? editFloorLift() : 0; }
+function placeLift(){
+  if(tool === 'place' || tool === 'clone') return editFloorLift();
+  // Колізії лежать у координатах клітинки (площина землі); поверх N малюється й редагується піднятим на H*(N-1).
+  // Режими «з текстури» беруть форму з намальованого тайла, тож там курсор не піднімаємо.
+  if(tool === 'collision') return (collisionMode === 'texture' || collisionMode === 'feet') ? 0 : SortRules.liftY(collisionFloor, floorH());
+  return 0;
+}
+function collLift(s){ return SortRules.liftY(s.onFloor, floorH()); }
+// Рамка колізії там, де вона НАМАЛЬОВАНА (піднята на свій поверх) — для ручок зміни розміру
+function collisionBBoxDrawn(s){ var b = collisionBBox(s), l = collLift(s); return { x0:b.x0, y0:b.y0 - l, x1:b.x1, y1:b.y1 - l }; }
 function screenToPlace(x, y){ var w = screenToWorld(x, y); w.y += placeLift(); return w; }
 // Нові тайли активної групи отримують групу й активний поверх (дах — з прапорцем isRoof).
 // Без активної групи тайл лишається без групи й без поверху; при копіюванні (src) він бере групу/поверх джерела.
@@ -95,7 +104,7 @@ function buildFloorBar(){
     if(getComputedStyle(wrap).position === 'static') wrap.style.position = 'relative';
     wrap.appendChild(bar);
   }
-  bar.style.cssText = 'position:absolute; right:6px; top:6px; z-index:15; display:flex; gap:3px; align-items:center; background:rgba(20,18,12,0.85); padding:3px; border:1px solid ' + (activeGroup ? '#c9a227' : '#4a4332') + '; border-radius:6px; font-size:12px;';
+  bar.style.cssText = 'position:absolute; right:6px; top:6px; z-index:15; display:' + ((typeof pvs !== 'undefined' && pvs.on) ? 'none' : 'flex') + '; gap:3px; align-items:center; background:rgba(20,18,12,0.85); padding:3px; border:1px solid ' + (activeGroup ? '#c9a227' : '#4a4332') + '; border-radius:6px; font-size:12px;';
   bar.innerHTML = '';
   function btn(label, active, title, fn, disabled){
     var b = document.createElement('button'); b.textContent = label; b.title = title || '';

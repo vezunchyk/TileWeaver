@@ -323,6 +323,7 @@
     if(showCollisions){
       project.collisions.forEach(function(s){
         var isSel = (selected && selected.type==='collision' && selected.id===s.id) || !!colMulti[s.id];
+        w2sLift = collLift(s); // колізія поверху N малюється піднятою, як тайли цього поверху
         ctx.globalAlpha = (tool==='collision' && (s.onFloor||1)!==collisionFloor) ? 0.35 : 1;
         // Колір за типом: звичайна колізія — червоний (як і раніше), тригер — синій,
         // перехід між поверхами — фіолетовий. Виділення завжди перебиває кольором амбер.
@@ -355,7 +356,7 @@
         }
         ctx.setLineDash([]);
         if((s.onFloor||1)>1){ var lb=collisionBBox(s), lp=worldToScreen((lb.x0+lb.x1)/2,(lb.y0+lb.y1)/2); ctx.fillStyle='#fff'; ctx.font='bold 15px sans-serif'; ctx.fillText(String(s.onFloor),lp.x-4,lp.y+5); }
-        ctx.globalAlpha = 1;
+        ctx.globalAlpha = 1; w2sLift = 0;
       });
       drawFrameCollisionsOverlay(ctx); // колізії кадрів анімації з тайлів (бірюзові) — див. js/ui/frame-collision.js
       // Точки спавну — прив'язані до того самого перемикача видимості, що й колізії

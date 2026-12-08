@@ -204,6 +204,7 @@
     pvs.on = on;
     var btn = document.getElementById('previewToggle'), fb = document.getElementById('pvFloorBtn'), box = document.getElementById('pvInfoBox');
     var cb = document.getElementById('pvCollBtn'); if(cb) cb.style.display = on ? '' : 'none';
+    var fbar = document.getElementById('floorBar'); if(fbar) fbar.style.display = on ? 'none' : 'flex';
     pvSyncCollView();
     if(btn) btn.classList.toggle('active', on);
     if(fb) fb.style.display = on ? '' : 'none';

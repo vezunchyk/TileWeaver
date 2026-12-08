@@ -231,23 +231,25 @@
   // Індекс вершини під пальцем (екранні координати) або -1
   function hitTestPolyVertex(sx, sy, s){
     var best = -1, bd = 30;
+    w2sLift = collLift(s);
     for(var i=0;i<s.pts.length;i++){
       var q = worldToScreen(s.pts[i].x, s.pts[i].y), d = Math.hypot(sx-q.x, sy-q.y);
       if(d < bd){ bd = d; best = i; }
     }
+    w2sLift = 0;
     return best;
   }
 
   function hitTestCollision(wx, wy){
-    var best = null;
+    var best = null, base = placeLift();   // wy уже піднято на placeLift(); кожна колізія лежить на своєму поверсі
     for(var i=0;i<project.collisions.length;i++){
-      var s = project.collisions[i];
+      var s = project.collisions[i], yy = wy - base + collLift(s);
       if(s.shape==='circle'){
-        var dx=wx-s.x, dy=wy-s.y;
+        var dx=wx-s.x, dy=yy-s.y;
         if(Math.sqrt(dx*dx+dy*dy) <= s.r) best = s;
       } else if(s.shape==='poly'){
-        if(pointInPoly(wx, wy, s.pts)) best = s;
-      } else if(wx>=s.x0 && wx<=s.x1 && wy>=s.y0 && wy<=s.y1) best = s;
+        if(pointInPoly(wx, yy, s.pts)) best = s;
+      } else if(wx>=s.x0 && wx<=s.x1 && yy>=s.y0 && yy<=s.y1) best = s;
     }
     return best;
   } // радіус точки спавну в світових одиницях — і для малювання, і для хіт-тесту тапу

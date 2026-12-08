@@ -334,7 +334,7 @@
           {key:'lock', dataAct:'clock', icon:'🔓', title:'Заблокувати'},
           {key:'del', dataAct:'del', icon:'🗑', title:'Видалити', cls:'del'}
         ]);
-        if(s.shape==='poly') hideHandles(); else updateHandles(collisionBBox(s));
+        if(s.shape==='poly') hideHandles(); else updateHandles(collisionBBoxDrawn(s));
       }
     }
     // Сховано (тап по оку) — показуємо ЛИШЕ саме око, щоб можна було тапнути й повернути панель.
