@@ -179,7 +179,34 @@
     return false;
   }
   // Переміщення персонажа до (tx, ty): дрібними кроками; упирається в колізію й ковзає вздовж неї. Якщо вже стоїть усередині колізії — може вільно вийти.
-  function pvMoveTo(tx, ty){
+  // Переходи між поверхами (колізії типу floorTransition), працює разом із галочкою «Колізії»:
+  // поки персонаж у зоні СВОГО поверху (onFloor = його поверх, fromFloor = його поверх) — він лишається на ньому.
+  // Коли виходить із неї в зону-партнер (перехід у зворотний бік, toFloor = його поверх) — міняє поверх.
+  // Вийшов у нікуди — поверх не змінюється.
+  function pvZoneFrom(z){ return z.fromFloor ? z.fromFloor : (z.onFloor || 1); }
+  function pvRefreshFloorBtn(){ var fb = document.getElementById('pvFloorBtn'); if(fb) fb.textContent = 'Поверх ' + pvs.floor; }
+  function pvUpdateFloorByZones(){
+    var zs = project.collisions.filter(function(z){ return z.type === 'floorTransition'; });
+    if(!zs.length){ pvs.zone = null; return; }
+    function own(){
+      for(var i = 0; i < zs.length; i++){ var z = zs[i]; if((z.onFloor || 1) === pvs.floor && pvZoneFrom(z) === pvs.floor && pvShapeHas(z, pvs.x, pvs.y)) return z; }
+      return null;
+    }
+    var o = own();
+    if(o){ pvs.zone = o.id; return; }
+    if(!pvs.zone) return;
+    pvs.zone = null;                                   // щойно вийшов зі своєї зони
+    for(var i = 0; i < zs.length; i++){
+      var z = zs[i];
+      if(z.toFloor === pvs.floor && pvZoneFrom(z) !== pvs.floor && pvShapeHas(z, pvs.x, pvs.y)){
+        pvs.floor = pvZoneFrom(z); pvRefreshFloorBtn();
+        var o2 = own(); pvs.zone = o2 ? o2.id : null;
+        return;
+      }
+    }
+  }
+  function pvMoveTo(tx, ty){ pvMoveToRaw(tx, ty); if(pvs.collide) pvUpdateFloorByZones(); }
+  function pvMoveToRaw(tx, ty){
     if(!pvs.collide){ pvs.x = tx; pvs.y = ty; return; }
     var cols = pvColliders();
     if(!cols.length || pvBlockedAt(cols, pvs.x, pvs.y)){ pvs.x = tx; pvs.y = ty; return; }
@@ -205,7 +232,7 @@
     var btn = document.getElementById('previewToggle'), fb = document.getElementById('pvFloorBtn'), box = document.getElementById('pvInfoBox');
     var cb = document.getElementById('pvCollBtn'); if(cb) cb.style.display = on ? '' : 'none';
     var fbar = document.getElementById('floorBar'); if(fbar) fbar.style.display = on ? 'none' : 'flex';
-    pvSyncCollView();
+    pvSyncCollView(); pvs.zone = null;
     if(btn) btn.classList.toggle('active', on);
     if(fb) fb.style.display = on ? '' : 'none';
     if(on){

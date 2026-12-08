@@ -6,7 +6,7 @@
   document.getElementById('previewToggle').addEventListener('click', function(){ pvSetOn(!pvs.on); });
   document.getElementById('pvFloorBtn').addEventListener('click', function(){
     var mx = pvMaxFloor();
-    pvs.floor = (pvs.floor >= mx) ? 1 : pvs.floor + 1;
+    pvs.floor = (pvs.floor >= mx) ? 1 : pvs.floor + 1; pvs.zone = null;
     this.textContent = 'Поверх ' + pvs.floor;
     render();
   });
