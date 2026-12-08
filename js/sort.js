@@ -12,8 +12,8 @@
      1. Без групи: тег, потім y.            (земля під усім, «балка» над усім, решта за y)
      2. Тайл групи проти тайлів ПОЗА його групою (і інших груп): лише y. Його тег і поверх тут не діють.
      3. Тайли однієї групи між собою: поверх, потім тег, потім y.
-   Щоб правила 2 і 3 не давали «кола», сортуємо в два кроки: спершу все за правилами 1-2, потім тайли
-   кожної групи міняються місцями ЛИШЕ між своїми позиціями в цьому списку, за правилом 3. */
+   Щоб правила 2 і 3 не давали «кола», тайл групи для сторонніх має ефективний y = макс. y серед нього і
+   всіх тайлів групи перед ним (у порядку правила 3). Див. sortItems. */
 (function(root){
   var CLS = { FLOOR:0, SHADOW:1, STAND:2, OVER:3 };
 
@@ -40,13 +40,27 @@
   // Порівняння двох об'єктів (для вибору верхнього під пальцем тощо)
   function compare(a, b){ return (a.group && a.group === b.group) ? groupCompare(a, b) : globalCompare(a, b); }
 
+  // Єдине сортування. Тайли групи спершу впорядковуються між собою (поверх, тег, y). Далі кожен тайл групи
+  // отримує ефективний y = найбільший y серед нього і всіх тайлів групи ПЕРЕД ним у цьому порядку.
+  // Сторонній об'єкт порівнюється з тайлом групи за цим ефективним y. Тому сторонній об'єкт
+  // стає перед першим тайлом групи, який ближчий до глядача (більший y), і під усіма наступними (вищі поверхи).
+  // Порядок усередині групи не ламається ніколи, а стіна ближча за персонажа завжди над ним.
   function sortItems(items){
-    items.sort(globalCompare);
-    var slots = new Map();
-    items.forEach(function(it, i){ if(it.group){ var l = slots.get(it.group); if(!l) slots.set(it.group, l = []); l.push(i); } });
-    slots.forEach(function(idx){
-      var members = idx.map(function(i){ return items[i]; }).sort(groupCompare);
-      idx.forEach(function(i, k){ items[i] = members[k]; });
+    var groups = new Map();
+    items.forEach(function(it){
+      if(it.group){ var l = groups.get(it.group); if(!l) groups.set(it.group, l = []); l.push(it); }
+      else { it._sy = it.y; it._gi = 0; }
+    });
+    groups.forEach(function(list){
+      list.sort(groupCompare);
+      var m = -Infinity;
+      list.forEach(function(it, k){ if(it.y > m) m = it.y; it._sy = m; it._gi = k; });
+    });
+    items.sort(function(a, b){
+      var ca = a.group ? CLS.STAND : a.cls, cb = b.group ? CLS.STAND : b.cls;
+      var ga = a.group ? String(a.group) : '', gb = b.group ? String(b.group) : '';
+      return (ca - cb) || (a._sy - b._sy) || ((a.group ? 0 : 1) - (b.group ? 0 : 1)) ||
+             (ga < gb ? -1 : ga > gb ? 1 : 0) || (a._gi - b._gi) || (a.z - b.z) || (a.n - b.n);
     });
     return items;
   }
