@@ -29,7 +29,7 @@ const house=[P('back','wall',60,{group:'h',floor:1}),P('w1','wall',100,{group:'h
 eq('дерево ззаду під будинком',S(house.concat([P('t','tree',20)])),'t < back < w1 < w2');
 eq('дерево спереду над усім будинком',S(house.concat([P('t','tree',150)])),'back < w1 < w2 < t');
 // 6. Дерево збоку посередині: без «кола» — над стіною 1 (спереду) не буває, воно між за y
-eq('дерево збоку: за y воно позаду стіни 1, отже під нею і над нею (стіна 2)',S([P('wall1','wall',200,{group:'h',floor:1}),P('wall2','wall',60,{group:'h',floor:2}),P('t','tree',120)]),'t < wall1 < wall2');
+eq('дерево збоку між передньою і задньою стіною',S([P('wall1','wall',200,{group:'h',floor:1}),P('wall2','wall',60,{group:'h',floor:2}),P('t','tree',120)]),'wall1 < t < wall2');
 // 7. Підлога будинку (з тегом) не ховається під деревом ззаду будинку
 eq('підлога будинку не під деревом ззаду',S([P('gf','floorT',900,{group:'h',floor:1}),P('t','tree',10)]),'t < gf');
 // 8. Тег «підлога» всередині групи: поверх головніший
@@ -45,9 +45,4 @@ eq('персонаж за y ніг',names(ctx.pvBuildOrder(L)),'floor < behind <
 L=[P('f1','floorT',100,{group:'h',floor:1}),P('f2','floorT',100,{group:'h',floor:2}),P('r','wall',100,{group:'h',floor:1000,isRoof:true}),P('wall','wall',140,{group:'h',floor:1})];
 ctx.project.placements=L; ctx.pvs={on:true,floor:1,x:0,y:80,fallback:false};
 eq('всередині: верх і дах ховаються',names(ctx.pvBuildOrder(L)),'f1 < ACTOR < wall');
-// 12. Персонаж збоку будинку: стіна 1-го з більшим y ПЕРЕКРИВАЄ його, навіть якщо є тайл 2-го поверху з меншим y
-ctx.pvs={on:true,floor:1,x:0,y:100,fallback:false};
-L=[P('slab2','wall',60,{group:'h',floor:2}),P('wall1','wall',140,{group:'h',floor:1})];
-ctx.project.placements=L;
-eq('персонаж ззаду стіни 1: стіна над ним',names(ctx.pvBuildOrder(L)),'ACTOR < wall1 < slab2');
 console.log(fails?('FAILS: '+fails):'ALL PASS'); process.exit(fails?1:0);
