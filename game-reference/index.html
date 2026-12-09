@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="uk"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TileWeaver — еталонна гра (мінімальний рендерер)</title>
+<style>
+  html,body{margin:0;height:100%;background:#16140c;color:#e8d9a8;font:13px sans-serif;overflow:hidden;touch-action:none}
+  canvas{display:block;width:100%;height:100%}
+  #bar{position:fixed;left:6px;top:6px;right:6px;display:flex;gap:6px;align-items:center;pointer-events:none}
+  #bar *{pointer-events:auto}
+  #info{background:rgba(0,0,0,.6);padding:4px 8px;border-radius:5px;white-space:pre;pointer-events:none}
+  label{background:rgba(0,0,0,.6);padding:4px 8px;border-radius:5px}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="bar"><input type="file" id="f" accept=".json"><label><input type="checkbox" id="col" checked> Колізії</label><label><input type="checkbox" id="dbg"> Показати колізії</label><span id="info"></span></div>
+<!-- Порядок підключення важливий: спершу sort.js, потім game-core.js -->
+<script src="../js/sort.js"></script>
+<script src="../js/game-core.js"></script>
+<script>
+/* Еталонний рендерер: показує, як гра використовує GameCore. Нічого «від себе» в правилах тут нема —
+   лише завантаження картинок, камера, ввід і цикл. Копіюй як приклад інтеграції. */
+var cv = document.getElementById('c'), ctx = cv.getContext('2d'), info = document.getElementById('info');
+var W = null, imgs = {}, layerVisible = {}, actor = { x:0, y:0, floor:1, zone:null }, target = null, cam = { x:0, y:0, zoom:2 };
+var keys = {}, lastT = 0, SPEED = 90; // px/с у координатах клітинки
+function resize(){ cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio; }
+addEventListener('resize', resize); resize();
+
+function loadMap(data){
+  var pending = 0, sizes = {}; imgs = {};
+  Object.keys(data.tiles).forEach(function(id){
+    var t = data.tiles[id]; if(!t.dataURL) return; pending++;
+    var im = new Image(); im.onload = function(){ sizes[id] = { w:im.naturalWidth, h:im.naturalHeight }; if(--pending === 0) start(data, sizes); };
+    im.src = t.dataURL; imgs[id] = im;
+  });
+  if(!pending) start(data, sizes);
+}
+function start(data, sizes){
+  W = GameCore.makeWorld(data, sizes);
+  layerVisible = {}; (data.layers || []).forEach(function(l){ layerVisible[l.id] = l.visible !== false; });
+  var sp = (data.spawns || [])[0];
+  if(sp){ actor.x = sp.x; actor.y = sp.y; }
+  else if(W.placements.length){ var g = W.placements.filter(function(p){ return p.group; }); var s = g.length ? g : W.placements; actor.x = Math.round(s.reduce(function(a,p){return a+p.x;},0)/s.length); actor.y = Math.round(s.reduce(function(a,p){return a+p.y;},0)/s.length); }
+  window.__ref = { W:W, actor:actor, step:stepTo, frame:frame };
+  requestAnimationFrame(loop);
+}
+document.getElementById('f').addEventListener('change', function(e){
+  var r = new FileReader(); r.onload = function(){ loadMap(JSON.parse(r.result)); }; r.readAsText(e.target.files[0]);
+});
+
+function stepTo(tx, ty){
+  if(document.getElementById('col').checked) GameCore.step(W, actor, tx, ty);
+  else { actor.x = tx; actor.y = ty; }
+}
+function frame(dt){
+  var dx = (keys.ArrowRight||keys.d?1:0) - (keys.ArrowLeft||keys.a?1:0), dy = (keys.ArrowDown||keys.s?1:0) - (keys.ArrowUp||keys.w?1:0);
+  var mx = 0, my = 0;
+  if(dx || dy){ var l = Math.hypot(dx, dy); mx = dx/l; my = dy/l; target = null; }
+  else if(target){ var ex = target.x - actor.x, ey = target.y - actor.y, d = Math.hypot(ex, ey); if(d < 2) target = null; else { mx = ex/d; my = ey/d; } }
+  if(mx || my) stepTo(Math.round(actor.x + mx * SPEED * dt), Math.round(actor.y + my * SPEED * dt));
+  draw();
+}
+function loop(t){ var dt = Math.min(0.05, (t - lastT) / 1000 || 0); lastT = t; frame(dt); requestAnimationFrame(loop); }
+
+function draw(){
+  var z = cam.zoom * devicePixelRatio;
+  ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle = '#16140c'; ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.imageSmoothingEnabled = false;
+  cam.x = actor.x; cam.y = GameCore.actorScreenY(W, actor) - 20;       // камера за персонажем (у екранних координатах)
+  var vw = cv.width / z, vh = cv.height / z, x0 = cam.x - vw/2, y0 = cam.y - vh/2;
+  ctx.setTransform(z,0,0,z, -x0*z, -y0*z);
+  // 1. що в кадрі (рамка з запасом)
+  var vis = W.placements.filter(function(p){
+    if(layerVisible[p.layerId] === false) return false;
+    var b = GameCore.box(W, p, 0); return b.x1 > x0 - 200 && b.x0 < x0 + vw + 200 && b.y1 > y0 - 200 && b.y0 < y0 + vh + 200;
+  });
+  // 2. порядок малювання (правила — у sort.js/game-core.js)
+  GameCore.drawOrder(W, vis, actor).forEach(function(p){
+    if(p === GameCore.ACTOR){ drawActor(); return; }
+    var im = imgs[p.tileId]; if(!im) return;
+    var d = GameCore.drawParams(W, p);
+    if(d.transformed){
+      ctx.save(); ctx.translate(d.pcx, d.pcy); if(d.rot) ctx.rotate(d.rot); ctx.scale(d.flipX?-1:1, d.flipY?-1:1);
+      if(d.skewX) ctx.transform(1,0,d.skewX,1,0,0);
+      ctx.drawImage(im, d.sx, d.sy, d.sw, d.sh, -d.bw*d.pvx, -d.bh*d.pvy, d.bw, d.bh); ctx.restore();
+    } else ctx.drawImage(im, d.sx, d.sy, d.sw, d.sh, d.bx, d.by, d.bw, d.bh);
+  });
+  if(document.getElementById('dbg').checked) drawCollisions();
+  info.textContent = 'ноги ' + actor.x + ', ' + actor.y + ' · поверх ' + actor.floor + ' · тайлів у кадрі ' + vis.length + '\nстрілки/WASD або тап — рух';
+}
+function drawActor(){
+  var y = GameCore.actorScreenY(W, actor);
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(actor.x, y, 8, 4, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#d9c24a'; ctx.fillRect(actor.x - 5, y - 28, 10, 28);
+}
+function drawCollisions(){
+  ctx.lineWidth = 1; ctx.strokeStyle = '#ff4a3a'; ctx.fillStyle = 'rgba(255,60,40,.25)';
+  GameCore.colliders(W, actor.floor).forEach(function(s){
+    var lift = GameCore.liftY(actor.floor, W.floorH);            // колізії лежать на землі; малюємо піднятими на поверх
+    ctx.beginPath();
+    if(s.shape === 'circle') ctx.arc(s.x, s.y - lift, s.r, 0, 7);
+    else if(s.shape === 'poly'){ s.pts.forEach(function(q,i){ i ? ctx.lineTo(q.x, q.y - lift) : ctx.moveTo(q.x, q.y - lift); }); ctx.closePath(); }
+    else ctx.rect(s.x0, s.y0 - lift, s.x1 - s.x0, s.y1 - s.y0);
+    ctx.fill(); ctx.stroke();
+  });
+}
+cv.addEventListener('pointerdown', function(e){
+  if(!W) return; var z = cam.zoom * devicePixelRatio, vw = cv.width / z, vh = cv.height / z;
+  var wx = cam.x - vw/2 + e.clientX * devicePixelRatio / z, wy = cam.y - vh/2 + e.clientY * devicePixelRatio / z;
+  target = { x: Math.round(wx), y: Math.round(wy + GameCore.liftY(actor.floor, W.floorH)) }; // екран -> координати клітинки
+});
+addEventListener('keydown', function(e){ keys[e.key] = true; }); addEventListener('keyup', function(e){ keys[e.key] = false; });
+</script></body></html>

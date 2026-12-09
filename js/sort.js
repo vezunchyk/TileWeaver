@@ -12,8 +12,8 @@
      1. Без групи: тег, потім y.            (земля під усім, «балка» над усім, решта за y)
      2. Тайл групи проти тайлів ПОЗА його групою (і інших груп): лише y. Його тег і поверх тут не діють.
      3. Тайли однієї групи між собою: поверх, потім тег, потім y.
-   Щоб правила 2 і 3 не давали «кола», сортуємо в два кроки: спершу все за правилами 1-2, потім тайли
-   кожної групи міняються місцями ЛИШЕ між своїми позиціями в цьому списку, за правилом 3. */
+   Правило 2 непорушне. Щоб воно не суперечило правилу 3, сортуємо в два кроки: спершу все за правилами 1-2,
+   потім правило 3 діє лише всередині «серій» підряд тайлів однієї групи (між ними за y немає чужих). */
 (function(root){
   var CLS = { FLOOR:0, SHADOW:1, STAND:2, OVER:3 };
 
@@ -40,14 +40,23 @@
   // Порівняння двох об'єктів (для вибору верхнього під пальцем тощо)
   function compare(a, b){ return (a.group && a.group === b.group) ? groupCompare(a, b) : globalCompare(a, b); }
 
+  // Правило 2 непорушне: тайл групи ніколи не міняється місцями з тим, хто поза групою (персонаж, дерево, інша група).
+  // Правило 3 (поверх, тег, y) застосовується до тайлів групи, між якими за y немає чужих тайлів — тобто всередині
+  // «серій» підряд однієї групи. Так персонаж біля будинку лишається під передньою стіною, навіть якщо ззаду є 2-й поверх.
   function sortItems(items){
     items.sort(globalCompare);
-    var slots = new Map();
-    items.forEach(function(it, i){ if(it.group){ var l = slots.get(it.group); if(!l) slots.set(it.group, l = []); l.push(i); } });
-    slots.forEach(function(idx){
-      var members = idx.map(function(i){ return items[i]; }).sort(groupCompare);
-      idx.forEach(function(i, k){ items[i] = members[k]; });
-    });
+    var n = items.length, i = 0;
+    while(i < n){
+      var g = items[i].group;
+      if(!g){ i++; continue; }
+      var j = i + 1;
+      while(j < n && items[j].group === g) j++;
+      if(j - i > 1){
+        var seg = items.slice(i, j).sort(groupCompare);
+        for(var k = 0; k < seg.length; k++) items[i + k] = seg[k];
+      }
+      i = j;
+    }
     return items;
   }
 
