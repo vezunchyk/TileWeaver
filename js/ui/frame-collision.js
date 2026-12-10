@@ -101,7 +101,6 @@
       var fi = getAnimFrameIndex(tile, p); if(!tile.frames[fi]) fi = 0;
       var f = tile.frames[fi];
       if(!f || !f.collisions) return;
-      w2sLift = floorLift(p);
       f.collisions.forEach(function(c){
         var s = twFrameCollWorld(c, p, tile, fi);
         if(!s) return;
@@ -118,7 +117,6 @@
           ctx.strokeRect(r0.x, r0.y, (s.x1-s.x0)*view.zoom, (s.y1-s.y0)*view.zoom);
         }
       });
-      w2sLift = 0;
     });
     ctx.restore();
   }

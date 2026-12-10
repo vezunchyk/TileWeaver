@@ -231,19 +231,17 @@
   // Індекс вершини під пальцем (екранні координати) або -1
   function hitTestPolyVertex(sx, sy, s){
     var best = -1, bd = 30;
-    w2sLift = collLift(s);
     for(var i=0;i<s.pts.length;i++){
       var q = worldToScreen(s.pts[i].x, s.pts[i].y), d = Math.hypot(sx-q.x, sy-q.y);
       if(d < bd){ bd = d; best = i; }
     }
-    w2sLift = 0;
     return best;
   }
 
   function hitTestCollision(wx, wy){
-    var best = null, base = placeLift();   // wy уже піднято на placeLift(); кожна колізія лежить на своєму поверсі
+    var best = null;
     for(var i=0;i<project.collisions.length;i++){
-      var s = project.collisions[i], yy = wy - base + collLift(s);
+      var s = project.collisions[i], yy = wy;
       if(s.shape==='circle'){
         var dx=wx-s.x, dy=yy-s.y;
         if(Math.sqrt(dx*dx+dy*dy) <= s.r) best = s;
@@ -275,10 +273,8 @@
     } else if(c.type==='floorTransition'){
       var g2 = prompt(t('promptGroupHouse'), c.group||'');
       if(g2!==null) c.group = g2;
-      var ff = prompt(t('promptFromFloor'), (c.fromFloor!=null?c.fromFloor:0));
-      if(ff!==null){ var ffn=parseInt(ff); if(!isNaN(ffn)) c.fromFloor = ffn; }
-      var tf = prompt(t('promptToFloor'), (c.toFloor!=null?c.toFloor:1));
-      if(tf!==null){ var tfn=parseInt(tf); if(!isNaN(tfn)) c.toFloor = tfn; }
+      var tl = prompt('На який РІВЕНЬ веде цей перехід (число, може бути від\'ємним). Парна зона впритик має вести назад:', (c.toLevel!=null?c.toLevel:(c.level||0)+1));
+      if(tl!==null){ var tln=parseInt(tl); if(!isNaN(tln)) c.toLevel = tln; }
     }
   }
 

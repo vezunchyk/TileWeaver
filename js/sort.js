@@ -1,19 +1,17 @@
 /* js/sort.js — ЄДИНЕ правило порядку малювання. Без DOM і без залежностей від редактора:
    цей самий файл підключає гра, тож карта малюється однаково в редакторі й у грі.
 
-   Об'єкт для сортування (item): { cls, group, floor, y, z, n }
-     cls   — клас з тега: ПІДЛОГА / ТІНЬ / (без тега) СТОЯЧИЙ / НАД ГРАВЦЕМ (балка)
-     group — група (будинок) або null. Поверх мають лише тайли з групою.
-     floor — поверх у групі (дах = 1000). Для тайла без групи не використовується.
+   Об'єкт для сортування (item): { cls, level, y, li, n }
+     level — РІВЕНЬ ШАРУ, на якому лежить об'єкт (число, може бути від'ємним; задається в налаштуваннях шару).
+             Вищий рівень завжди малюється НАД нижчим, що б там не було з тегами та y.
+     cls   — клас з тега: ПІДЛОГА / ТІНЬ / (без тега) СТОЯЧИЙ / БАЛКА (над об'єктами)
      y     — лінія сортування = Y точки привʼязки (pivot) на карті
-     z, n  — рівність: z, потім номер розміщення
+     li    — позиція шару в списку шарів (лише для рівності)
+     n     — номер у масиві розміщень (лише для рівності: хто пізніше поставлений, той зверху)
 
-   Правила:
-     1. Без групи: тег, потім y.            (земля під усім, «балка» над усім, решта за y)
-     2. Тайл групи проти тайлів ПОЗА його групою (і інших груп): лише y. Його тег і поверх тут не діють.
-     3. Тайли однієї групи між собою: поверх, потім тег, потім y.
-   Правило 2 непорушне. Щоб воно не суперечило правилу 3, сортуємо в два кроки: спершу все за правилами 1-2,
-   потім правило 3 діє лише всередині «серій» підряд тайлів однієї групи (між ними за y немає чужих). */
+   Правило (єдине, без винятків, групи й поверхи групи на порядок НЕ впливають):
+     рівень -> клас (тег) -> y -> позиція шару -> номер.
+   Поверх групи (будинку) потрібен тільки для ховання верхніх поверхів і дахів та для переходів. */
 (function(root){
   var CLS = { FLOOR:0, SHADOW:1, STAND:2, OVER:3 };
 
@@ -28,42 +26,15 @@
     return -1;
   }
 
-  // Крок 1: загальний порядок. Тайл групи для всіх, хто поза групою, — звичайний стоячий (лише y).
-  function globalCompare(a, b){
-    var ca = a.group ? CLS.STAND : a.cls, cb = b.group ? CLS.STAND : b.cls;
-    return (ca - cb) || (a.y - b.y) || (a.z - b.z) || (a.n - b.n);
-  }
-  // Крок 2: порядок усередині групи — поверх, тег, y.
-  function groupCompare(a, b){
-    return (a.floor - b.floor) || (a.cls - b.cls) || (a.y - b.y) || (a.z - b.z) || (a.n - b.n);
-  }
-  // Порівняння двох об'єктів (для вибору верхнього під пальцем тощо)
-  function compare(a, b){ return (a.group && a.group === b.group) ? groupCompare(a, b) : globalCompare(a, b); }
+  // Рівень шару: число (може бути від'ємним). Шар без рівня = 0.
+  function layerLevel(l){ return (l && typeof l.level === 'number' && isFinite(l.level)) ? l.level : 0; }
 
-  // Правило 2 непорушне: тайл групи ніколи не міняється місцями з тим, хто поза групою (персонаж, дерево, інша група).
-  // Правило 3 (поверх, тег, y) застосовується до тайлів групи, між якими за y немає чужих тайлів — тобто всередині
-  // «серій» підряд однієї групи. Так персонаж біля будинку лишається під передньою стіною, навіть якщо ззаду є 2-й поверх.
-  function sortItems(items){
-    items.sort(globalCompare);
-    var n = items.length, i = 0;
-    while(i < n){
-      var g = items[i].group;
-      if(!g){ i++; continue; }
-      var j = i + 1;
-      while(j < n && items[j].group === g) j++;
-      if(j - i > 1){
-        var seg = items.slice(i, j).sort(groupCompare);
-        for(var k = 0; k < seg.length; k++) items[i + k] = seg[k];
-      }
-      i = j;
-    }
-    return items;
+  function compare(a, b){
+    return (a.level - b.level) || (a.cls - b.cls) || (a.y - b.y) || (a.li - b.li) || (a.n - b.n);
   }
+  function sortItems(items){ return items.sort(compare); }
 
-  // Підйом поверху вгору (px): H*(floor-1). Те саме рахує гра при малюванні.
-  function liftY(floor, H){ var f = Math.max(1, Math.floor(floor || 1)); return (H > 0 ? H : 64) * (f - 1); }
-
-  var api = { liftY: liftY, CLS: CLS, classFromTag: classFromTag, compare: compare, sortItems: sortItems };
+  var api = { CLS: CLS, classFromTag: classFromTag, layerLevel: layerLevel, compare: compare, sortItems: sortItems };
   if(typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SortRules = api;
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));

@@ -1,52 +1,47 @@
-// Правила порядку малювання (js/sort.js + js/preview.js). Запуск: node tests/test-sort.js
+// Правила порядку малювання (js/sort.js + js/preview.js): рівень шару -> тег -> y -> позиція шару -> номер.
+// Запуск: node tests/test-sort.js
 const vm=require('vm'),fs=require('fs');
-const ctx={console,Map,Math,Object,Array,String,Number,Infinity,parseInt};
+const ctx={console,Map,Math,Object,Array,String,Number,Infinity,parseInt,isFinite};
 ctx.window=ctx; vm.createContext(ctx);
 const load=f=>vm.runInContext(fs.readFileSync(__dirname+'/../js/'+f,'utf8'),ctx);
-load('sort.js'); load('floors.js');
-ctx.project={tiles:{wall:{name:'wall'},floorT:{name:'fl',tag:'підлога'},sh:{name:'sh'},tree:{name:'tree'},beam:{name:'b',folderId:'f1'}},
-  tileFolders:[{id:'f1',name:'x',tag:'балка'}],placements:[]};
-ctx.pvs={on:false,floor:1,x:0,y:0};
+load('sort.js');
+ctx.project={tiles:{wall:{name:'wall'},floorT:{name:'fl',tag:'підлога'},sh:{name:'sh'},tree:{name:'tree'},beam:{name:'b',folderId:'f1'},romb:{name:'r',folderId:'f2'},deep:{name:'d',folderId:'f3'}},
+  tileFolders:[{id:'f1',name:'x',tag:'балка'},{id:'f2',name:'Ромби'},{id:'f3',name:'вкладена',parentId:'f1'}],
+  layers:[{id:'A',level:0},{id:'B',level:0},{id:'H',level:2},{id:'N',level:-3}],placements:[]};
+ctx.pvs={on:false,level:0,x:0,y:0,inside:[],info:''};
 ctx.PV_ACTOR={actor:1}; ctx.PV_HALF_W=8; ctx.PV_H=50;
 ctx.gridAnchorOffset=()=>({x:0,y:0}); ctx.hasVariableFrames=()=>false;
 ctx.placementBBox=p=>({x0:p.x-10,x1:p.x+10,y0:p.y-40,y1:p.y});
 ctx.document={getElementById:()=>null};
 load('preview.js');
-const P=(id,tileId,y,o={})=>Object.assign({id,tileId,x:0,y,z:1},o);
+const P=(id,tileId,y,o={})=>Object.assign({id,tileId,x:0,y,z:1,layerId:'A'},o);
 const names=l=>l.map(p=>p.actor?'ACTOR':p.id).join(' < ');
 let fails=0; const eq=(n,got,exp)=>{const ok=got===exp; if(!ok)fails++; console.log((ok?'OK  ':'FAIL')+' '+n+'\n     '+got+(ok?'':'\n  exp '+exp));};
 const S=l=>names(ctx.sortPlacements(l));
-// 1. Без групи — просто за y
-eq('без групи: за y',S([P('c','tree',90),P('a','tree',10),P('b','wall',50)]),'a < b < c');
-// 2. Без групи: тег. Земля під усім, балка над усім
-eq('без групи: підлога під усім, балка над усім',S([P('tree','tree',500),P('beam','beam',0),P('ground','floorT',900)]),'ground < tree < beam');
-// 3. Тінь (без групи) над землею, під стоячими
-eq('тінь між землею і стоячими',S([P('tree','tree',10),P('shad','sh',900,{shadowOf:'tree'}),P('ground','floorT',700)]),'ground < shad < tree');
-// 4. Підлога 2-го поверху над стіною 1-го (стіна 1-го на передньому краї має більший y)
-eq('підлога 2 над стіною 1 (та сама група)',S([P('wall1','wall',116,{group:'h',floor:1}),P('slab2','floorT',100,{group:'h',floor:2}),P('tree','tree',50)]),'tree < wall1 < slab2');
-// 5. Дерево перед будинком накриває весь будинок, ззаду — будинок накриває дерево
-const house=[P('back','wall',60,{group:'h',floor:1}),P('w1','wall',100,{group:'h',floor:1}),P('w2','wall',100,{group:'h',floor:2})];
-eq('дерево ззаду під будинком',S(house.concat([P('t','tree',20)])),'t < back < w1 < w2');
-eq('дерево спереду над усім будинком',S(house.concat([P('t','tree',150)])),'back < w1 < w2 < t');
-// 6. Дерево збоку посередині: без «кола» — над стіною 1 (спереду) не буває, воно між за y
-eq('дерево збоку між передньою і задньою стіною: правило 2 непорушне (за y)',S([P('wall1','wall',200,{group:'h',floor:1}),P('wall2','wall',60,{group:'h',floor:2}),P('t','tree',120)]),'wall2 < t < wall1');
-// 6б. Баг зі скріншота: персонаж збоку будинку (y між задньою стіною 2-го поверху і передньою 1-го) під передньою стіною
-ctx.pvs={on:true,floor:1,x:900,y:120,fallback:false}; ctx.project.placements=[];
-const LS=[P('front1','wall',200,{group:'h',floor:1}),P('back2','wall',60,{group:'h',floor:2})];
-eq('персонаж збоку будинку під передньою стіною 1 поверху',names(ctx.pvBuildOrder(LS)),'back2 < ACTOR < front1');
-// 7. Підлога будинку (з тегом) не ховається під деревом ззаду будинку
-eq('підлога будинку не під деревом ззаду',S([P('gf','floorT',900,{group:'h',floor:1}),P('t','tree',10)]),'t < gf');
-// 8. Тег «підлога» всередині групи: поверх головніший
-eq('у групі: поверх, потім тег, потім y',S([P('wall2','wall',10,{group:'h',floor:2}),P('floor2','floorT',500,{group:'h',floor:2}),P('wall1','wall',900,{group:'h',floor:1}),P('floor1','floorT',20,{group:'h',floor:1})]),'floor1 < wall1 < floor2 < wall2');
-// 9. Дах (floor 1000 у групі) останній у групі; дерево спереду над дахом
-eq('дах останній у групі, дерево спереду над ним',S([P('roof','wall',100,{group:'h',floor:1000,isRoof:true}),P('w1','wall',100,{group:'h',floor:1}),P('t','tree',150)]),'w1 < roof < t');
-// 10. Персонаж: поза групою за y ніг
-ctx.pvs={on:true,floor:1,x:0,y:100,fallback:false};
-ctx.project.placements=[];
-let L=[P('front','wall',130),P('behind','wall',80),P('floor','floorT',500)];
-eq('персонаж за y ніг',names(ctx.pvBuildOrder(L)),'floor < behind < ACTOR < front');
-// 11. Персонаж усередині будинку: верх і дах сховані, він у групі з поверхом
-L=[P('f1','floorT',100,{group:'h',floor:1}),P('f2','floorT',100,{group:'h',floor:2}),P('r','wall',100,{group:'h',floor:1000,isRoof:true}),P('wall','wall',140,{group:'h',floor:1})];
-ctx.project.placements=L; ctx.pvs={on:true,floor:1,x:0,y:80,fallback:false};
-eq('всередині: верх і дах ховаються',names(ctx.pvBuildOrder(L)),'f1 < ACTOR < wall');
+eq('один рівень, без тегів: за y',S([P('c','tree',90),P('a','tree',10),P('b','wall',50)]),'a < b < c');
+eq('вищий рівень над нижчим, хоч y менший',S([P('hi','tree',0,{layerId:'H'}),P('lo','tree',500)]),'lo < hi');
+eq('від\'ємний рівень найнижче',S([P('n','wall',9999,{layerId:'N'}),P('a','wall',0)]),'n < a');
+eq('рівень головніший за тег: балка нижчого рівня під стоячим вищого',S([P('beam','beam',0),P('st','tree',500,{layerId:'H'})]),'beam < st');
+eq('в рівні: підлога < тінь < стоячий < балка',S([P('beam','beam',0),P('tree','tree',500),P('shad','sh',900,{shadowOf:'tree'}),P('ground','floorT',700)]),'ground < shad < tree < beam');
+eq('тег папки (і батьківської) діє',S([P('d','deep',0),P('t','tree',900)]),'t < d');
+eq('папка з назвою «Ромби» БЕЗ тега — не підлога (жодних здогадок)',S([P('r','romb',900),P('t','tree',10)]),'t < r');
+eq('тег на розміщенні перебиває тайл',S([P('w','wall',900,{tag:'підлога'}),P('t','tree',10)]),'w < t');
+eq('рівні шарів: однаковий y -> позиція шару, далі номер',S([P('b1','wall',10,{layerId:'B'}),P('a1','wall',10,{layerId:'A'}),P('a2','wall',10,{layerId:'A'})]),'a1 < a2 < b1');
+eq('група й поверх групи на порядок НЕ впливають',S([P('w2','wall',10,{group:'h',floor:2}),P('t','tree',50),P('w1','wall',90,{group:'h',floor:1})]),'w2 < t < w1');
+eq('шар без рівня / невідомий шар = 0',S([P('x','wall',10,{layerId:'??'}),P('y','wall',5,{layerId:'A'})]),'y < x');
+eq('z на порядок не впливає',S([P('a','wall',10,{z:999}),P('b','wall',20,{z:-5})]),'a < b');
+// ---- персонаж ----
+const mk=(level,x,y)=>{ctx.pvs={on:true,level,x,y,inside:[],info:''};};
+mk(0,0,100); ctx.project.placements=[];
+eq('персонаж того ж рівня: за y ніг',names(ctx.pvBuildOrder([P('front','wall',130),P('behind','wall',80),P('floor','floorT',500)])),'floor < behind < ACTOR < front');
+eq('вищий рівень завжди над персонажем, нижчий під ним',names(ctx.pvBuildOrder([P('up','wall',0,{layerId:'H'}),P('down','wall',999,{layerId:'N'}),P('same','wall',50)])),'down < same < ACTOR < up');
+// ---- «усередині будинку»: поверх береться з тайла групи під ногами НА РІВНІ ПЕРСОНАЖА ----
+ctx.project.layers=[{id:'A',level:0},{id:'U',level:1}];
+const house=[P('f1','floorT',100,{group:'h',floor:1}),P('f2','floorT',100,{group:'h',floor:2,layerId:'U'}),P('r','wall',100,{group:'h',isRoof:true,layerId:'U'}),P('wall','wall',140,{group:'h',floor:1})];
+ctx.project.placements=house; mk(0,0,84);
+eq('на 1 поверсі: верхній поверх і дах ховаються',names(ctx.pvBuildOrder(house)),'f1 < ACTOR < wall');
+mk(1,0,84); // персонаж на рівні 1: ногами на тайлі 2 поверху
+eq('на 2 поверсі: дах ховається, 1 і 2 поверхи видно',names(ctx.pvBuildOrder(house)),'f1 < wall < f2 < ACTOR');
+mk(0,900,900);
+eq('поза будинком усе видно',names(ctx.pvBuildOrder(house)),'f1 < wall < ACTOR < f2 < r');
 console.log(fails?('FAILS: '+fails):'ALL PASS'); process.exit(fails?1:0);

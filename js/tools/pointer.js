@@ -48,7 +48,7 @@
       else if(mode==='drawShape' && drawingShape && drawingShape.sel){
         var rx0=Math.min(drawingShape.x0,drawingShape.x1), rx1=Math.max(drawingShape.x0,drawingShape.x1), ry0=Math.min(drawingShape.y0,drawingShape.y1), ry1=Math.max(drawingShape.y0,drawingShape.y1);
         if(rx1-rx0<6 && ry1-ry0<6){ var hc=hitTestCollision(drawingShape.x0,drawingShape.y0); if(hc && !hc.locked){ if(colMulti[hc.id]) delete colMulti[hc.id]; else colMulti[hc.id]=1; } }
-        else { project.collisions.forEach(function(c){ if(c.locked || (c.onFloor||1)!==collisionFloor) return; var bb=collisionBBox(c); if(bb.x1>=rx0 && bb.x0<=rx1 && bb.y1>=ry0 && bb.y0<=ry1) colMulti[c.id]=1; }); }
+        else { project.collisions.forEach(function(c){ if(c.locked || (c.level||0)!==curCollLevel()) return; var bb=collisionBBox(c); if(bb.x1>=rx0 && bb.x0<=rx1 && bb.y1>=ry0 && bb.y0<=ry1) colMulti[c.id]=1; }); }
         drawingShape=null; buildModeBar(); render();
       }
       else if(mode==='drawShape' && drawingShape && moved){
@@ -67,7 +67,7 @@
             newColl = {id:'c'+(colIdCounter++), shape:'circle', x:px(drawingShape.x), y:px(drawingShape.y), r:Math.max(2,px(drawingShape.r))};
           }
           if(newColl){
-            newColl.type = collisionType; newColl.onFloor = collisionFloor;
+            newColl.type = collisionType; newColl.level = curCollLevel();
             project.collisions.push(newColl);
             if(collisionType!=='solid') promptCollisionMeta(newColl);
           }
@@ -118,11 +118,9 @@
              pushUndo();
             var b = opaqueWorldBBox(hitP); // лише непрозорий контент, без прозорого фону
             var polyT = opaqueWorldPoly(hitP, collisionMode==='feet');
-            var lfT = floorLift(hitP); // тайл піднятого поверху намальований вище, а колізія лежить у координатах клітинки
-            if(polyT) polyT = polyT.map(function(q){ return { x:q.x, y:q.y + lfT }; });
             var newCollT = polyT ? {id:'c'+(colIdCounter++), shape:'poly', pts:polyT, type:collisionType}
-              : {id:'c'+(colIdCounter++), shape:'rect', x0:px(b.x0),y0:px(b.y0 + lfT),x1:px(b.x1),y1:px(b.y1 + lfT), type:collisionType};
-            newCollT.onFloor = collisionFloor; project.collisions.push(newCollT);
+              : {id:'c'+(colIdCounter++), shape:'rect', x0:px(b.x0),y0:px(b.y0),x1:px(b.x1),y1:px(b.y1), type:collisionType};
+            newCollT.level = curCollLevel(); project.collisions.push(newCollT);
             if(collisionType!=='solid') promptCollisionMeta(newCollT);
             saveActiveProject();
           }

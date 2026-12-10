@@ -1,39 +1,25 @@
-/* js/floors.js — Поверхи (висота H) у групі-будинку і маркер pivot = точка сортування (як у Unity).
+/* js/floors.js — Група (будинок) і її поверхи + маркер pivot = точка сортування (як у Unity).
    Звичайний скрипт: спільна глобальна область. Лише оголошення — безпечно завантажувати до решти.
 
-   Поверх мають ЛИШЕ тайли з групою. Тайл без групи поверху не має: він сортується за тегом і y (js/sort.js).
-   Тайл групи зберігає КООРДИНАТИ КЛІТИНКИ (x, y) + floor і малюється піднятим на H*(floor-1) px вгору.
-   Тому стіна 2-го поверху над стіною 1-го має ті самі x, y, а виглядає вище.
-   «Активна група» — як активний шар: нові тайли отримують її та активний поверх.
-   Підказка: H краще брати кратним висоті ромба клітинки (cellSize/2), тоді сітка збігається на всіх поверхах. */
+   ПОВЕРХ ГРУПИ НЕ ВПЛИВАЄ НА ПОРЯДОК МАЛЮВАННЯ (порядок = рівень шару -> тег -> y, див. js/sort.js) і ніяк не зсуває тайл.
+   Він потрібен лише для: ховання верхніх поверхів і даху, коли персонаж усередині будинку, і для переходів.
+   Тайл групи лежить там, де його намальовано (x, y — реальні координати карти); другий поверх малюється окремо.
+   «Активна група» — як активний шар: нові тайли отримують її та активний поверх. */
 
 var activeGroup = null;   // активна група (будинок), або null = «Без групи»
 var editFloor = 1;        // активний поверх (куди кладуться нові тайли)
 var editRoof = false;     // активний «Дах» (поверх над найвищим)
 var floorShow = 'all';    // 'all' | 'upto' (до активного) | 'only' (лише активний)
-var w2sLift = 0;          // тимчасовий підйом для попереднього перегляду при малюванні (worldToScreen)
 var pivotDrag = null;     // перетягування маркера pivot
 
-function floorH(){ return (typeof project !== 'undefined' && project && project.floorH > 0) ? project.floorH : 64; }
-function floorLift(p){ return p.group ? SortRules.liftY(p.floor, floorH()) : 0; }
-function editFloorLift(){ return activeGroup ? SortRules.liftY(editFloor, floorH()) : 0; }
 function maxFloorUsed(){
   var m = 1;
   project.placements.forEach(function(p){ if(activeGroup && p.group === activeGroup && !p.isRoof && p.floor > m) m = Math.min(15, Math.floor(p.floor)); });
   return m;
 }
-// Підйом, який діє на курсор: лише для інструментів, що КЛАДУТЬ тайли (Ставити, Клон)
-function placeLift(){
-  if(tool === 'place' || tool === 'clone') return editFloorLift();
-  // Колізії лежать у координатах клітинки (площина землі); поверх N малюється й редагується піднятим на H*(N-1).
-  // Режими «з текстури» беруть форму з намальованого тайла, тож там курсор не піднімаємо.
-  if(tool === 'collision') return (collisionMode === 'texture' || collisionMode === 'feet') ? 0 : SortRules.liftY(collisionFloor, floorH());
-  return 0;
-}
-function collLift(s){ return SortRules.liftY(s.onFloor, floorH()); }
-// Рамка колізії там, де вона НАМАЛЬОВАНА (піднята на свій поверх) — для ручок зміни розміру
-function collisionBBoxDrawn(s){ var b = collisionBBox(s), l = collLift(s); return { x0:b.x0, y0:b.y0 - l, x1:b.x1, y1:b.y1 - l }; }
-function screenToPlace(x, y){ var w = screenToWorld(x, y); w.y += placeLift(); return w; }
+function screenToPlace(x, y){ return screenToWorld(x, y); }
+// Рівень, який отримують нові колізії: ручний (collisionLevel) або рівень активного шару
+function curCollLevel(){ return collisionLevel !== null ? collisionLevel : SortRules.layerLevel(getLayer(project.activeLayerId)); }
 // Нові тайли активної групи отримують групу й активний поверх (дах — з прапорцем isRoof).
 // Без активної групи тайл лишається без групи й без поверху; при копіюванні (src) він бере групу/поверх джерела.
 function stampFloor(np, src){
@@ -53,7 +39,7 @@ function floorShowAlpha(p){
 }
 
 function setActiveGroup(g){
-  activeGroup = g || null; editFloor = 1; editRoof = false; collisionFloor = 1;
+  activeGroup = g || null; editFloor = 1; editRoof = false;
   if(typeof buildFloorBar === 'function') buildFloorBar();
   if(typeof buildModeBar === 'function') buildModeBar();
   render();
@@ -62,18 +48,11 @@ function setEditFloor(n, roof){
   if(!activeGroup){ toast('Спершу обери групу (будинок) у панелі поверхів'); return; }
   editRoof = !!roof;
   editFloor = roof ? Math.min(15, maxFloorUsed() + 1) : Math.max(1, Math.min(15, n));
-  collisionFloor = editFloor;                       // нові колізії теж на цьому поверсі
   if(typeof buildFloorBar === 'function') buildFloorBar();
   if(typeof buildModeBar === 'function') buildModeBar();
   render();
 }
 function cycleFloorShow(){ floorShow = floorShow === 'all' ? 'upto' : (floorShow === 'upto' ? 'only' : 'all'); buildFloorBar(); render(); }
-function askFloorH(){
-  var v = parseInt(prompt('Висота поверху H (px). Краще кратна висоті ромба клітинки:', floorH()), 10);
-  if(isNaN(v) || v < 1) return;
-  pushUndo(); project.floorH = v; render(); saveActiveProject(); buildFloorBar();
-}
-
 function groupList(){
   var seen = {}, out = [];
   project.placements.forEach(function(p){ if(p.group && !seen[p.group]){ seen[p.group] = 1; out.push(p.group); } });
@@ -112,7 +91,7 @@ function buildFloorBar(){
     b.addEventListener('click', function(ev){ ev.stopPropagation(); fn(); });
     bar.appendChild(b); return b;
   }
-  var chip = btn(activeGroup ? '🏠 ' + (activeGroup.length > 14 ? activeGroup.slice(0, 13) + '…' : activeGroup) : 'Без групи ▾', !!activeGroup, 'Активна група (будинок): нові тайли отримають її та активний поверх', function(){ showGroupMenu(); });
+  var chip = btn(activeGroup ? '🏠 ' + (activeGroup.length > 14 ? activeGroup.slice(0, 13) + '…' : activeGroup) : 'Без групи ▾', !!activeGroup, 'Активна група (будинок): нові тайли отримають її та активний поверх (поверх групи на порядок малювання не впливає)', function(){ showGroupMenu(); });
   chip.style.maxWidth = '130px'; chip.style.overflow = 'hidden'; chip.style.whiteSpace = 'nowrap';
   var off = !activeGroup;
   var top = Math.max(2, maxFloorUsed(), editRoof ? 1 : editFloor);
@@ -120,13 +99,12 @@ function buildFloorBar(){
   btn('+', false, off ? 'Спершу обери групу' : 'Новий поверх', function(){ setEditFloor(Math.min(15, Math.max(maxFloorUsed(), editFloor) + 1), false); }, off);
   btn('Дах', !off && editRoof, off ? 'Спершу обери групу' : 'Дах (над найвищим поверхом)', function(){ setEditFloor(0, true); }, off);
   btn(floorShow === 'all' ? '👁 Усі' : (floorShow === 'upto' ? '👁 До акт.' : '👁 Лише'), floorShow !== 'all', 'Показ поверхів активної групи: усі / до активного / лише активний', cycleFloorShow);
-  btn('H' + floorH(), false, 'Висота поверху в пікселях', askFloorH);
 }
 
 // ---------- Маркер pivot (він же точка сортування) ----------
 function pivotMarkerScreen(p){
   var tile = project.tiles[p.tileId], ga = gridAnchorOffset(tile);
-  return worldToScreen(p.x + ga.x, p.y + ga.y - floorLift(p));
+  return worldToScreen(p.x + ga.x, p.y + ga.y);
 }
 function drawPivotMarker(ctx){
   if(typeof pvs !== 'undefined' && pvs.on) return;
@@ -181,7 +159,7 @@ function pivotMarkerMove(e, r){
   var p = pivotDrag && placementById(pivotDrag.id); if(!p) return;
   var tile = project.tiles[p.tileId]; if(!tile) return;
   var w = screenToWorld(e.clientX - r.left, e.clientY - r.top), ga = gridAnchorOffset(tile);
-  var ox = w.x - (p.x + ga.x), oy = w.y - (p.y + ga.y - floorLift(p));
+  var ox = w.x - (p.x + ga.x), oy = w.y - (p.y + ga.y);
   var rot = (p.rotation || 0) * Math.PI / 180, c = Math.cos(rot), s = Math.sin(rot);
   var rx = c * ox + s * oy, ry = -s * ox + c * oy;                 // назад: поворот, віддзеркалення, skew
   rx *= p.flipX ? -1 : 1; ry *= p.flipY ? -1 : 1;

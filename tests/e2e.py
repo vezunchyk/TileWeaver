@@ -1,116 +1,98 @@
-import json
+# Наскрізний тест редактора (рівні шарів, порядок, малювання, колізії, «Перегляд»): python3 tests/e2e.py
+import json, os, sys
 from playwright.sync_api import sync_playwright
+ROOT=os.path.abspath(os.path.dirname(__file__)+'/..')
+fails=[]
+def check(name, cond, info=''):
+    print(('OK   ' if cond else 'FAIL ')+name+(' '+str(info) if (info!='' and not cond) else ''))
+    if not cond: fails.append(name)
 with sync_playwright() as p:
     b=p.chromium.launch(args=['--allow-file-access-from-files'])
     pg=b.new_page(viewport={'width':430,'height':900})
     errs=[]
     pg.on('pageerror',lambda e:errs.append('PAGEERR '+str(e)[:300]))
-    pg.on('console',lambda m:errs.append('CONSOLE '+m.text[:200]) if m.type=='error' and 'ERR_NAME' not in m.text else None)
-    pg.goto('file://'+__import__('os').path.abspath(__import__('os').path.dirname(__file__)+'/../index.html')+''); pg.wait_for_timeout(1000)
-    # тестові тайли
+    pg.on('console',lambda m:errs.append('CONSOLE '+m.text[:200]) if m.type=='error' and 'ERR_NAME' not in m.text and 'Failed to load resource' not in m.text else None)
+    pg.goto('file://'+ROOT+'/index.html'); pg.wait_for_timeout(1200)
     pg.evaluate("""()=>new Promise(res=>{
-      function mk(id,w,h,color,extra){var c=document.createElement('canvas');c.width=w;c.height=h;var x=c.getContext('2d');x.fillStyle=color;x.fillRect(0,0,w,h);x.fillStyle='#000';x.fillRect(0,h-4,w,4);
+      function mk(id,w,h,color,extra){var c=document.createElement('canvas');c.width=w;c.height=h;var x=c.getContext('2d');x.fillStyle=color;x.fillRect(0,0,w,h);
         var url=c.toDataURL();var im=new Image();im.src=url;project.tiles[id]=Object.assign({name:id,img:im,dataURL:url,folderId:null},extra||{});return new Promise(r=>{im.onload=r;});}
       Promise.all([mk('wall',64,96,'#b5651d',{pivotX:0.5,pivotY:1}),mk('tree',48,96,'#2e7d32',{pivotX:0.5,pivotY:1}),mk('fl',64,32,'#555',{pivotX:0.5,pivotY:0.5,tag:'підлога'})]).then(res);})""")
+    # --- 1. порядок: рівень шару головніший ---
     r=pg.evaluate("""()=>{
-      activeTileId='wall'; tool='place';
-      var out={};
-      // два поверхи в одній клітинці
-      var base={tileId:'wall',x:0,y:0,z:1,layerId:project.activeLayerId,scaleX:1,scaleY:1,flipX:false};
-      project.placements.push(Object.assign({id:'a1'},base,{floor:1,group:'h'}));
-      project.placements.push(Object.assign({id:'a2'},base,{floor:2,group:'h'}));
-      project.placements.push({id:'tr',tileId:'tree',x:0,y:60,z:1,layerId:project.activeLayerId,scaleX:1,scaleY:1,flipX:false,floor:1});
-      var b1=placementBBox(project.placements[0]), b2=placementBBox(project.placements[1]);
-      out.liftDiff=b1.y0-b2.y0; out.H=floorH();
-      out.order=sortPlacements(project.placements.slice()).map(p=>p.id).join('<');
-      view.panX=215; view.panY=520; view.zoom=2; render();
-      return out;}""")
-    print('1',json.dumps(r))
-    pg.screenshot(path='/tmp/shots/two_floors.png')
-    # 2. тап на поверсі 2: збережений y = курсор + підйом
-    pg.evaluate("()=>{ setActiveGroup('h'); setEditFloor(2,false); view.panX=215; view.panY=520; view.zoom=1; snapOn=false; render(); }")
+      project.layers=[{id:'L1',name:'low',visible:true,locked:false,level:0,baseZ:10},{id:'L2',name:'high',visible:true,locked:false,level:2,baseZ:20}];
+      project.activeLayerId='L1';
+      var b={x:0,scaleX:1,scaleY:1,flipX:false,z:1};
+      project.placements=[Object.assign({id:'front',tileId:'tree',y:200,layerId:'L1'},b),Object.assign({id:'crown',tileId:'tree',y:0,layerId:'L2'},b)];
+      return sortPlacements(project.placements.slice()).map(p=>p.id).join('<');}""")
+    check('1 вищий рівень над нижчим, хоч y менший', r=='front<crown', r)
+    # --- 2. тап «Ставити»: тайл стає під курсором, без підйому; z = baseZ+1 ---
+    pg.evaluate("()=>{activeTileId='wall'; tool='place'; snapOn=false; view.panX=215;view.panY=520;view.zoom=1; project.activeLayerId='L2'; setActiveGroup('h'); setEditFloor(2,false); render();}")
     box=pg.evaluate("()=>{var r=wrap.getBoundingClientRect();return {l:r.left,t:r.top}}")
     cx,cy=box['l']+100, box['t']+300
-    pg.mouse.click(cx,cy); pg.wait_for_timeout(200)
-    r=pg.evaluate("""()=>{var q=project.placements[project.placements.length-1];var w=screenToWorld(%f-wrap.getBoundingClientRect().left,%f-wrap.getBoundingClientRect().top);
-      return {floor:q.floor,y:q.y,cursorY:Math.round(w.y),lift:editFloorLift(),n:project.placements.length}}"""%(cx,cy))
-    print('2',json.dumps(r), '| group:', pg.evaluate("()=>project.placements[project.placements.length-1].group"))
-    # 3. pivot-маркер: перетягнути вгору на 20px зображення; картинка має лишитись на місці
-    r=pg.evaluate("""()=>{ setEditFloor(1,false); tool='pan'; selected={type:'placement',id:'a1'}; view.zoom=1; view.panX=215; view.panY=520; render();
-       var p=placementById('a1'); var m=pivotMarkerScreen(p); var rr=wrap.getBoundingClientRect();
-       return {mx:m.x+rr.left,my:m.y+rr.top,bb:placementBBox(p),pv:tilePivot(project.tiles.wall),x:p.x,y:p.y}}""")
-    print('3a',json.dumps(r))
-    pg.mouse.move(r['mx'],r['my']); pg.mouse.down(); pg.mouse.move(r['mx'],r['my']-20,steps=4); pg.mouse.up(); pg.wait_for_timeout(200)
-    r2=pg.evaluate("""()=>{var p=placementById('a1');var q=placementById('a2');return {bb:placementBBox(p),bb2:placementBBox(q),pv:tilePivot(project.tiles.wall),x:p.x,y:p.y,sortY:pvSy(p)}}""")
-    print('3b',json.dumps(r2))
-    pg.screenshot(path='/tmp/shots/after_pivot.png')
-    # 4. режими показу
-    r=pg.evaluate("""()=>{setActiveGroup('h');floorShow='upto';var a=floorShowAlpha(placementById('a2'));floorShow='only';var c=floorShowAlpha(placementById('a1'));floorShow='all';return {upto_floor2_when_active1:a,only_active:c}}""")
-    print('4',json.dumps(r))
-    # 5. збереження/відновлення H
-    r=pg.evaluate("""()=>{project.floorH=48; var d=JSON.parse(JSON.stringify(serializeProject())); return d.floorH}""")
-    print('5 floorH saved',r)
-
-    # 6. СЦЕНАРІЙ «Рука vs налаштування»: тайл на грані ромба, зсув pivot маркером,
-    #    видалити й поставити заново — має стати точно так само
-    r=pg.evaluate("""()=>{
-      project.placements.length=0; setEditFloor(1,false); snapOn=true; view.zoom=1; view.panX=215; view.panY=500;
-      var u=project.tiles.wall; u.edgeAnchorT=0.5; u.pivotX=0.5; u.pivotY=1; delete u.ancDx; delete u.ancDy; activeTileId='wall'; tool='place'; render();
-      return {ok:1}}""")
-    box=pg.evaluate("()=>{var r=wrap.getBoundingClientRect();return {l:r.left,t:r.top}}")
-    cx,cy=box['l']+215, box['t']+330
-    pg.mouse.click(cx,cy); pg.wait_for_timeout(150)
-    a=pg.evaluate("()=>{var p=project.placements[0];return {bb:placementBBox(p),x:p.x,y:p.y,id:p.id}}")
-    pg.evaluate("()=>{tool='pan';selected={type:'placement',id:project.placements[0].id};render();}")
-    m=pg.evaluate("()=>{var p=project.placements[0],m=pivotMarkerScreen(p),r=wrap.getBoundingClientRect();return {x:m.x+r.left,y:m.y+r.top}}")
-    pg.mouse.move(m['x'],m['y']); pg.mouse.down(); pg.mouse.move(m['x']+6,m['y']-30,steps=5); pg.mouse.up(); pg.wait_for_timeout(150)
-    b2=pg.evaluate("()=>{var p=project.placements[0];return {bb:placementBBox(p),x:p.x,y:p.y,anc:[project.tiles.wall.ancDx,project.tiles.wall.ancDy]}}")
-    pg.evaluate("()=>{project.placements.length=0;selected=null;tool='place';activeTileId='wall';render();}")
-    pg.mouse.click(cx,cy); pg.wait_for_timeout(150)
-    c2=pg.evaluate("()=>{var p=project.placements[0];return {bb:placementBBox(p),x:p.x,y:p.y}}")
-    same=lambda u,v: all(abs(u['bb'][k]-v['bb'][k])<0.01 for k in ('x0','y0','x1','y1'))
-    print('6 edge tile; anchor shift',b2['anc'],'| image stayed after marker move:',same(a,b2),'| re-placed identical:',same(a,c2),'| stored p',(a['x'],a['y']),(b2['x'],b2['y']),(c2['x'],c2['y']))
-
-    # 7. Налаштування текстури після зсуву маркером: «застосувати до всіх» і «OK» НЕ зсувають текстури,
-    #    а picker показує ТУ САМУ точку (pivot + зсув)
-    pg.evaluate("()=>{project.placements.length=0;selected=null;tool='place';activeTileId='wall';render();}")
-    pg.mouse.click(cx,cy); pg.wait_for_timeout(150)
-    pg.evaluate("()=>{tool='pan';selected={type:'placement',id:project.placements[0].id};render();}")
-    m=pg.evaluate("()=>{var p=project.placements[0],m=pivotMarkerScreen(p),r=wrap.getBoundingClientRect();return {x:m.x+r.left,y:m.y+r.top}}")
-    pg.mouse.move(m['x'],m['y']); pg.mouse.down(); pg.mouse.move(m['x']-8,m['y']+14,steps=5); pg.mouse.up(); pg.wait_for_timeout(150)
-    before=pg.evaluate("()=>{var p=project.placements[0];return {bb:placementBBox(p),sy:pvSy(p),t:Object.assign({},{pv:tilePivot(project.tiles.wall),e:project.tiles.wall.edgeAnchorT,ax:project.tiles.wall.ancDx,ay:project.tiles.wall.ancDy})}}")
-    pg.evaluate("()=>{ openRename('wall'); }"); pg.wait_for_timeout(200)
-    pk=pg.evaluate("()=>({px:pendingPivotX,py:pendingPivotY,ax:pendingAncX,ay:pendingAncY,e:pendingEdgeT})")
-    pg.evaluate("()=>{document.getElementById('anchorApplyFolderBtn').click();}"); pg.wait_for_timeout(100)
-    mid=pg.evaluate("()=>{var p=project.placements[0];return {bb:placementBBox(p)}}")
-    pg.evaluate("()=>{document.getElementById('renameOk').click();}"); pg.wait_for_timeout(150)
-    after=pg.evaluate("()=>{var p=project.placements[0];return {bb:placementBBox(p),sy:pvSy(p)}}")
-    ok=lambda u,v: all(abs(u['bb'][k]-v['bb'][k])<0.01 for k in ('x0','y0','x1','y1'))
-    print('7 picker shows marker point:',abs(pk['px']-before['t']['pv']['x'])<1e-9 and abs(pk['py']-before['t']['pv']['y'])<1e-9 and pk['ax']==before['t']['ax'] and pk['ay']==before['t']['ay'],'| apply-to-folder keeps image:',ok(before,mid),'| OK keeps image:',ok(before,after),'| sort line same:',before['sy']==after['sy'])
-
-    # 8. «Перегляд»: галочка «Колізії». Без галочки персонаж проходить крізь стіну, з галочкою упирається й ковзає
-    pg.evaluate("""()=>{project.placements.length=0;project.collisions.length=0;selected=null;tool='pan';
-      project.collisions.push({id:'c1',shape:'rect',x0:-200,y0:-20,x1:200,y1:20,type:'solid',onFloor:1});
-      project.collisions.push({id:'c2',shape:'rect',x0:-200,y0:100,x1:200,y1:140,type:'trigger',onFloor:1});
-      view.zoom=1;view.panX=215;view.panY=450;pvSetOn(true);pvs.x=0;pvs.y=-90;pvs.floor=1;render();}""")
-    vis=pg.evaluate("()=>document.getElementById('pvCollBtn').style.display")
-    def drag(x0,y0,x1,y1):
-        pg.mouse.move(x0,y0); pg.mouse.down(); pg.mouse.move(x1,y1,steps=25); pg.mouse.up(); pg.wait_for_timeout(120)
-    def actor_px():
-        return pg.evaluate("()=>{var f=worldToScreen(pvs.x,pvs.y-pvLiftY()),r=wrap.getBoundingClientRect();return {x:f.x+r.left,y:f.y+r.top}}")
-    a=actor_px(); drag(a['x'],a['y']-2,a['x'],a['y']+160)
-    free=pg.evaluate("()=>({x:pvs.x,y:pvs.y})")
-    pg.evaluate("()=>{pvs.x=0;pvs.y=-90;render();}")
-    pg.evaluate("()=>document.getElementById('pvCollBtn').click()")
-    st=pg.evaluate("()=>({txt:document.getElementById('pvCollBtn').textContent,collide:pvs.collide,show:showCollisions})")
-    a=actor_px(); drag(a['x'],a['y']-2,a['x']+40,a['y']+160)
-    blk=pg.evaluate("()=>({x:pvs.x,y:pvs.y,inside:pvBlockedAt(pvColliders(),pvs.x,pvs.y)})")
-    pg.evaluate("()=>{pvs.x=0;pvs.y=-90;pvs.floor=2;render();}")
-    a=actor_px(); drag(a['x'],a['y']-2,a['x'],a['y']+160)
-    other=pg.evaluate("()=>({y:pvs.y})")
-    pg.evaluate("()=>{pvs.floor=1;pvs.x=0;pvs.y=-90;document.getElementById('pvCollBtn').click();}")
-    off=pg.evaluate("()=>({collide:pvs.collide,show:showCollisions})")
-    print('8 button visible in preview:',vis=='', '| no tick: passed wall to y=',free['y'],'| ticked',st['txt'],'show collisions on:',st['show'],'| blocked at y=',blk['y'],'(wall starts at y=-20; feet reach 4px) x moved by slide:',blk['x'],'inside wall:',blk['inside'],'| other floor ignores wall, y=',other['y'],'| untick:',off)
+    pg.mouse.click(cx,cy); pg.wait_for_timeout(250)
+    r=pg.evaluate("""([cx,cy])=>{var q=project.placements[project.placements.length-1];var rr=wrap.getBoundingClientRect();var w=screenToWorld(cx-rr.left,cy-rr.top);
+      return {y:q.y,cursorY:Math.round(w.y),floor:q.floor,group:q.group,layer:q.layerId,z:q.z}}""",[cx,cy])
+    check('2 тайл під курсором (жодного підйому поверху)', abs(r['y']-r['cursorY'])<=1, r)
+    check('2 поверх групи записано, шар активний', r['floor']==2 and r['group']=='h' and r['layer']=='L2', r)
+    # --- 3. UI: немає кнопки H, немає ▲▼ ---
+    bar=pg.evaluate("()=>document.getElementById('floorBar').innerText.replace(/\\n/g,'|')")
+    check('3 у панелі поверхів немає кнопки висоти H', 'H64' not in bar, bar)
+    pg.evaluate("()=>{setActiveGroup(null); tool='pan'; selected={type:'placement',id:'front'}; updateSelPanel&&updateSelPanel(); render();}")
+    pg.wait_for_timeout(200)
+    panel=pg.evaluate("()=>{var e=document.getElementById('selPanel');return e?e.innerHTML:''}")
+    check('3 у панелі виділення сховано z (▲ ▼ 🔢)', ('dataAct' not in panel and 'data-act' not in panel) or ('data-act="zUp"' not in panel and 'data-act="zDown"' not in panel and 'data-act="layer"' not in panel), panel[:200])
+    # --- 4. шар: рівень через меню ---
+    pg.once('dialog', lambda d: d.accept('-4'))
+    pg.evaluate("()=>{project.activeLayerId='L1'; renderLayersStrip(); var g=[...layersStrip.querySelectorAll('button')].pop(); g.click();}")
+    pg.evaluate("()=>{layerPopup.querySelector('[data-a=level]').click();}")
+    pg.wait_for_timeout(200)
+    lv=pg.evaluate("()=>project.layers.find(l=>l.id==='L1').level")
+    check('4 рівень шару змінюється з меню (від\'ємний можна)', lv==-4, lv)
+    strip=pg.evaluate("()=>layersStrip.innerText.replace(/\\n/g,'|')")
+    check('4 стрічка шарів відсортована за рівнем', strip.index('Р-4')<strip.index('Р2'), strip)
+    # об'єднання різних рівнів заборонено
+    pg.evaluate("()=>{window.__confirm=0; window.confirm=function(){window.__confirm++; return true;}; var g=[...layersStrip.querySelectorAll('button')].pop(); g.click(); layerPopup.querySelector('[data-a=merge]').click();}")
+    n=pg.evaluate("()=>[project.layers.length, window.__confirm]")
+    check('4 «Об\'єднати» блокується для різних рівнів', n==[2,0], n)
+    # --- 5. колізії: рівень за замовчуванням = рівень активного шару; рамка малюється там, де показано ---
+    pg.evaluate("()=>{project.layers.find(l=>l.id==='L1').level=0; project.activeLayerId='L2'; project.collisions=[]; tool='collision'; collisionMode='rect'; collisionType='solid'; collisionLevel=null; buildModeBar(); render();}")
+    s0=pg.evaluate("()=>{var w=worldToScreen(-32,-100),r=wrap.getBoundingClientRect();return {x:w.x+r.left,y:w.y+r.top}}")
+    s1=pg.evaluate("()=>{var w=worldToScreen(32,-40),r=wrap.getBoundingClientRect();return {x:w.x+r.left,y:w.y+r.top}}")
+    pg.mouse.move(s0['x'],s0['y']); pg.mouse.down(); pg.mouse.move(s1['x'],s1['y'],steps=8); pg.mouse.up(); pg.wait_for_timeout(200)
+    c=pg.evaluate("()=>project.collisions[0]&&{level:project.collisions[0].level,y0:project.collisions[0].y0,y1:project.collisions[0].y1,onFloor:project.collisions[0].onFloor}")
+    check('5 колізія отримала рівень активного шару (2)', c and c['level']==2 and c['onFloor'] is None, c)
+    check('5 колізія збережена там, де намальована (без зсуву)', c and abs(c['y0']+100)<=2 and abs(c['y1']+40)<=2, c)
+    # --- 6. «Перегляд»: колізія рівня 2 діє на персонажа рівня 2, не діє на рівні 0 ---
+    pg.evaluate("()=>{tool='pan'; pvSetOn(true); pvs.collide=true; pvs.level=2; pvs.x=0; pvs.y=0; pvMoveTo(0,-90);}")
+    y2=pg.evaluate("()=>pvs.y")
+    pg.evaluate("()=>{pvs.level=0; pvs.x=0; pvs.y=0; pvMoveTo(0,-90);}")
+    y0=pg.evaluate("()=>pvs.y")
+    check('6 колізія рівня 2 зупиняє персонажа рівня 2', y2>-40, y2)
+    check('6 колізія рівня 2 не діє на персонажа рівня 0', y0==-90, y0)
+    pg.screenshot(path='/tmp/e2e_preview.png')
     pg.evaluate("()=>pvSetOn(false)")
-    print('\n'.join(errs) or 'NO ERRORS')
+    # --- 7. збереження/експорт ---
+    d=pg.evaluate("()=>{var e=serializeProject(); var s=serializeProject(true); return {ver:e.version, hasFloorH:('floorH' in e), levels:e.placements.map(p=>p.level).join(','), saveLevel:s.placements[0].level, layers:e.layers.map(l=>l.level).join(',')}}")
+    check('7 експорт: версія 6, без floorH, рівень у кожному розміщенні', d['ver']==6 and not d['hasFloorH'] and d['levels']!='' , d)
+    check('7 збереження проєкту рівні в розміщення не пише', d['saveLevel'] is None, d)
+    # завантаження старого проєкту (шари без level) не ламається: рівень = 0
+    ok=pg.evaluate("""()=>{var e=JSON.parse(JSON.stringify(serializeProject())); e.layers.forEach(l=>delete l.level); loadProjectData(e); return project.layers.every(l=>l.level===0);}""")
+    check('7 старий проєкт без level завантажується (рівень 0)', ok)
+    # --- 8. тінь лягає на шар поверхні: рівень тіні = рівень цього шару ---
+    r=pg.evaluate("""()=>{
+      project.layers=[{id:'G',name:'ground',visible:true,locked:false,level:0,baseZ:10},{id:'C',name:'crowns',visible:true,locked:false,level:3,baseZ:20}];
+      project.activeLayerId='C';
+      var b={x:0,scaleX:1,scaleY:1,flipX:false,z:1};
+      project.placements=[Object.assign({id:'crown',tileId:'tree',y:0,layerId:'C'},b),Object.assign({id:'shad',tileId:'wall',y:30,layerId:'C',shadowOf:'crown',sdx:0,sdy:30},b),Object.assign({id:'obj',tileId:'tree',y:500,layerId:'G'},b)];
+      renderLayersStrip(); var g=[...layersStrip.querySelectorAll('button')].pop(); g.click(); return layerPopup.innerText.replace(/\\n/g,'|');}""")
+    check('8 у меню шару є пункт про тіні', 'Тіні цього шару' in r, r)
+    pg.once('dialog', lambda d: d.accept('1'))
+    pg.evaluate("()=>{layerPopup.querySelector('[data-a=shadowlayer]').click();}")
+    pg.wait_for_timeout(300)
+    r=pg.evaluate("()=>({lay:placementById('shad').layerId, order:sortPlacements(project.placements.slice()).map(p=>p.id).join('<'), cfg:project.layers.find(l=>l.id==='C').shadowLayerId})")
+    check('8 тінь переїхала на шар поверхні (ground)', r['lay']=='G' and r['cfg']=='G', r)
+    check('8 тінь рівня землі під об\'єктом того ж рівня і під кроною вищого', r['order']=='shad<obj<crown', r)
+    check('нема помилок у консолі', not errs, errs)
     b.close()
+print('FAILS: %d'%len(fails) if fails else 'ALL PASS')
+sys.exit(1 if fails else 0)

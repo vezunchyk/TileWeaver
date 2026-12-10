@@ -128,7 +128,7 @@
               s = null; // мимо — падаємо до свіжого hit-test нижче
           }
           if(s){
-              var cb = collisionBBoxDrawn(s);
+              var cb = collisionBBox(s);
               var handleHit2 = hitTestHandle(e.clientX-r.left, e.clientY-r.top, cb);
               if(handleHit2){
                   if(s.shape==='circle'){

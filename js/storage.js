@@ -181,8 +181,15 @@
       else if(t.gridAnchor){ tilesOut[id].gridAnchor = t.gridAnchor; }
       if(t.ancDx) tilesOut[id].ancDx = t.ancDx; if(t.ancDy) tilesOut[id].ancDy = t.ancDy;
     });
-    var outData = { version:5, id:project.id, name:project.name, gridType:project.gridType, cellSize:project.cellSize, floorH:project.floorH||64, gridOver:project.gridOver!==false, lightDir:project.lightDir||'se', gridColor:project.gridColor||'#5a6446',
-      tiles:tilesOut, placements:project.placements, collisions:project.collisions, areas:project.areas||[], spawns:project.spawns,
+    // У файлі ЕКСПОРТУ кожне розміщення отримує свій РІВЕНЬ (рівень його шару) — гра не мусить знати шарів.
+    // У збереження проєкту (noImages) це не пишемо: там рівень завжди береться з шару.
+    var placementsOut = project.placements;
+    if(!noImages){
+      var lvById = {}; (project.layers || []).forEach(function(l){ lvById[l.id] = SortRules.layerLevel(l); });
+      placementsOut = project.placements.map(function(p){ var q = Object.assign({}, p); q.level = lvById[p.layerId] || 0; return q; });
+    }
+    var outData = { version:6, id:project.id, name:project.name, gridType:project.gridType, cellSize:project.cellSize, gridOver:project.gridOver!==false, lightDir:project.lightDir||'se', gridColor:project.gridColor||'#5a6446',
+      tiles:tilesOut, placements:placementsOut, collisions:project.collisions, areas:project.areas||[], spawns:project.spawns,
       layers:project.layers, activeLayerId:project.activeLayerId, autotileGroups:project.autotileGroups,
       tileFolders:project.tileFolders };
     // Колізії кадрів (frames[i].collisions у тайлах) — похідні дані для гри: світові форми кожного кадру кожного
@@ -274,7 +281,6 @@
     undoMgr.reset(); scheduleUndoWarm(); clipboard = null; currentStamp = null;
     project.id = data.id; project.name = data.name;
     project.gridType = data.gridType || 'iso'; project.cellSize = data.cellSize || 64;
-    project.floorH = (data.floorH > 0) ? data.floorH : 64;
     project.gridOver = data.gridOver !== false;
     project.lightDir = SH_DIRS[data.lightDir] ? data.lightDir : 'se';
     project.gridColor = (typeof data.gridColor==='string' && /^#[0-9a-fA-F]{6}$/.test(data.gridColor)) ? data.gridColor : '#5a6446';
@@ -306,9 +312,10 @@
     project.areas = data.areas || []; // старі проєкти (до появи областей) не мають цього поля
     project.spawns = data.spawns || []; // старі проєкти (до появи точок спавну) просто не мають цього поля
     project.autotileGroups = data.autotileGroups || [];
-    project.layers = (data.layers && data.layers.length) ? data.layers : [{id:'default', name:t('layerDefaultName')+' 1', visible:true, locked:false, baseZ:LAYER_Z_STEP}];
+    project.layers = (data.layers && data.layers.length) ? data.layers : [{id:'default', name:t('layerDefaultName')+' 1', visible:true, locked:false, level:0, baseZ:LAYER_Z_STEP}];
     project.layers.forEach(function(l, idx){
       if(typeof l.baseZ !== 'number'){ l.baseZ = (idx+1)*LAYER_Z_STEP; }
+      if(typeof l.level !== 'number' || !isFinite(l.level)) l.level = 0; // РІВЕНЬ шару = порядок малювання (js/sort.js)
     });
     project.activeLayerId = data.activeLayerId || project.layers[0].id;
     var validLayerIds = {};
@@ -336,7 +343,7 @@
     flushSaveActiveProject(); // не втратити останні дебаунснуті зміни попереднього проєкту
     var id = 'proj_'+Date.now()+'_'+Math.random().toString(36).slice(2,7);
     project = { id:id, name:name, gridType:'iso', cellSize:64, tiles:{}, placements:[], collisions:[], areas:[], spawns:[],
-      layers:[{id:'default', name:t('layerDefaultName')+' 1', visible:true, locked:false, baseZ:LAYER_Z_STEP}], activeLayerId:'default', autotileGroups:[],
+      layers:[{id:'default', name:t('layerDefaultName')+' 1', visible:true, locked:false, level:0, baseZ:LAYER_Z_STEP}], activeLayerId:'default', autotileGroups:[],
       tileFolders:[] };
     activeFolderId = null;
     undoMgr.reset(); scheduleUndoWarm(); clipboard = null; currentStamp = null;

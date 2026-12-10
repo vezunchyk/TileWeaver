@@ -3,11 +3,11 @@
 
   function colMultiAct(a){
     var ids=Object.keys(colMulti);
-    if(a==='all'){ project.collisions.forEach(function(c){ if((c.onFloor||1)===collisionFloor && !c.locked) colMulti[c.id]=1; }); }
+    if(a==='all'){ project.collisions.forEach(function(c){ if((c.level||0)===curCollLevel() && !c.locked) colMulti[c.id]=1; }); }
     else if(a==='clr'){ colMulti={}; }
     else if(!ids.length){ toast('Нічого не виділено'); return; }
     else if(a==='del'){ if(!confirm('Видалити колізій: '+ids.length+'?')) return; pushUndo(); project.collisions=project.collisions.filter(function(c){ return !(colMulti[c.id] && !c.locked); }); colMulti={}; saveActiveProject(); }
-    else { var nf=parseInt(prompt('На який поверх перенести виділені (число):', collisionFloor)); if(isNaN(nf)||nf<1) return; pushUndo(); project.collisions.forEach(function(c){ if(colMulti[c.id]) c.onFloor=nf; }); saveActiveProject(); }
+    else { var nf=parseInt(prompt('На який рівень перенести виділені (число, може бути від\'ємним):', curCollLevel())); if(isNaN(nf)) return; pushUndo(); project.collisions.forEach(function(c){ if(colMulti[c.id]) c.level=nf; }); saveActiveProject(); }
     buildModeBar(); render();
   }
   function buildModeBar(){
@@ -31,11 +31,15 @@
         modeBar.appendChild(b);
       });
       var sep2=document.createElement('span'); sep2.style.cssText='align-self:center;opacity:.4;padding:0 2px;'; sep2.textContent='│'; modeBar.appendChild(sep2);
-      var maxF=Math.max(2,collisionFloor,project.collisions.reduce(function(m,c){ return Math.max(m,c.onFloor||1); },1)); var flArr=[]; for(var fi=1;fi<=maxF;fi++) flArr.push(fi);
-      flArr.forEach(function(n){ var b=document.createElement('button'); b.textContent='Пов.'+n; b.className=collisionFloor===n?'active':''; b.title='Поверх нових колізій'; b.addEventListener('click',function(){ collisionFloor=n; buildModeBar(); render(); }); modeBar.appendChild(b); });
-      var bpl=document.createElement('button'); bpl.textContent='＋'; bpl.title='Новий поверх'; bpl.addEventListener('click',function(){ collisionFloor=maxF+1; buildModeBar(); render(); }); modeBar.appendChild(bpl);
+      // Рівень нових колізій: «Авто» = рівень активного шару, або вручну один із рівнів, що вже є в проєкті
+      var lvSet={}; (project.layers||[]).forEach(function(l){ lvSet[SortRules.layerLevel(l)]=1; }); project.collisions.forEach(function(c){ lvSet[c.level||0]=1; });
+      if(collisionLevel!==null) lvSet[collisionLevel]=1;
+      var lvArr=Object.keys(lvSet).map(Number).sort(function(x,y){ return x-y; });
+      var ba=document.createElement('button'); ba.textContent='Рівень шару'; ba.className=collisionLevel===null?'active':''; ba.title='Нові колізії отримують рівень активного шару'; ba.addEventListener('click',function(){ collisionLevel=null; buildModeBar(); render(); }); modeBar.appendChild(ba);
+      lvArr.forEach(function(n){ var b=document.createElement('button'); b.textContent='Рів.'+n; b.className=collisionLevel===n?'active':''; b.title='Рівень нових колізій'; b.addEventListener('click',function(){ collisionLevel=n; buildModeBar(); render(); }); modeBar.appendChild(b); });
+      var bpl=document.createElement('button'); bpl.textContent='＋'; bpl.title='Інший рівень (число)'; bpl.addEventListener('click',function(){ var v=parseInt(prompt('Рівень нових колізій (число, може бути від\'ємним):', curCollLevel())); if(isNaN(v)) return; collisionLevel=v; buildModeBar(); render(); }); modeBar.appendChild(bpl);
       var bs=document.createElement('button'); bs.textContent='▭ Виділити'; bs.className=colSelectMode?'active':''; bs.addEventListener('click',function(){ colSelectMode=!colSelectMode; if(!colSelectMode) colMulti={}; buildModeBar(); render(); }); modeBar.appendChild(bs);
-      if(colSelectMode){ [['🗑 Видалити ('+Object.keys(colMulti).length+')','del'],['→ Пов.…','fN'],['Усі','all'],['✕','clr']].forEach(function(m){ var b=document.createElement('button'); b.textContent=m[0]; b.addEventListener('click',function(){ colMultiAct(m[1]); }); modeBar.appendChild(b); }); }
+      if(colSelectMode){ [['🗑 Видалити ('+Object.keys(colMulti).length+')','del'],['→ Рів.…','fN'],['Усі','all'],['✕','clr']].forEach(function(m){ var b=document.createElement('button'); b.textContent=m[0]; b.addEventListener('click',function(){ colMultiAct(m[1]); }); modeBar.appendChild(b); }); }
     } else if(tool==='clone'){
       modeBar.style.display='flex';
       [['line','cloneLine'],['fillrect','cloneFillRect'],['filldiamond','cloneFillDiamond'],['stamp','cloneStamp'],['scatter','cloneScatter'],['block','']].forEach(function(m){

@@ -38,29 +38,29 @@ with sync_playwright() as p:
       // 3. порядок малювання з персонажем у різних місцях
       var grp=project.placements.filter(function(p){return p.group;});
       var gx=grp.reduce(function(s,p){return s+p.x;},0)/grp.length, gy=grp.reduce(function(s,p){return s+p.y;},0)/grp.length;
-      var tests=[], dd=0, cnt=0;
-      for(var f=1; f<=2; f++) for(var i=0;i<24;i++){ var x=Math.round(gx+(Math.random()-0.5)*260), y=Math.round(gy+(Math.random()-0.5)*160);
-        pvs.on=true; pvs.fallback=!pvAnyFloorTag(); pvs.x=x; pvs.y=y; pvs.floor=f;
+      var lvls=pvLevels(), tests=[], dd=0, cnt=0;
+      lvls.forEach(function(f){ for(var i=0;i<24;i++){ var x=Math.round(gx+(Math.random()-0.5)*260), y=Math.round(gy+(Math.random()-0.5)*160);
+        pvs.on=true; pvs.x=x; pvs.y=y; pvs.level=f;
         var e2=pvBuildOrder(project.placements.slice()).map(function(p){return p===PV_ACTOR?'ACTOR':p.id;});
-        var g2=GameCore.drawOrder(W,project.placements.slice(),{x:x,y:y,floor:f}).map(function(p){return p===GameCore.ACTOR?'ACTOR':p.id;});
-        cnt++; var same=e2.length===g2.length && e2.every(function(v,k){return v===g2[k];}); if(!same) dd++; }
+        var g2=GameCore.drawOrder(W,project.placements.slice(),{x:x,y:y,level:f}).map(function(p){return p===GameCore.ACTOR?'ACTOR':p.id;});
+        cnt++; var same=e2.length===g2.length && e2.every(function(v,k){return v===g2[k];}); if(!same) dd++; } });
       out.orderCases=cnt; out.orderDiffWithActor=dd;
       pvs.on=false;
       // 4. колізії й переходи: випадкові кроки
       var stepsBad=0, steps=0, floorChanges=0;
-      for(var f2=1; f2<=2; f2++){
-        pvs.on=true; pvs.collide=true; pvs.floor=f2; pvs.x=Math.round(gx); pvs.y=Math.round(gy); pvs.zone=null;
-        var st={x:pvs.x,y:pvs.y,floor:f2,zone:null};
+      lvls.forEach(function(f2){
+        pvs.on=true; pvs.collide=true; pvs.level=f2; pvs.x=Math.round(gx); pvs.y=Math.round(gy); pvs.zone=null;
+        var st={x:pvs.x,y:pvs.y,level:f2,zone:null};
         for(var k=0;k<400;k++){
           var tx=Math.round(pvs.x+(Math.random()-0.5)*70), ty=Math.round(pvs.y+(Math.random()-0.5)*50);
-          pvMoveTo(tx,ty); var before=st.floor; GameCore.step(W,st,tx,ty);
-          steps++; if(st.floor!==before) floorChanges++;
-          if(st.x!==pvs.x||st.y!==pvs.y||st.floor!==pvs.floor){ stepsBad++; st={x:pvs.x,y:pvs.y,floor:pvs.floor,zone:pvs.zone}; }
+          pvMoveTo(tx,ty); var before=st.level; GameCore.step(W,st,tx,ty);
+          steps++; if(st.level!==before) floorChanges++;
+          if(st.x!==pvs.x||st.y!==pvs.y||st.level!==pvs.level){ stepsBad++; st={x:pvs.x,y:pvs.y,level:pvs.level,zone:pvs.zone}; }
         }
-      }
+      });
       out.walkSteps=steps; out.walkMismatch=stepsBad; out.floorChangesSeen=floorChanges;
       // 5. сходи: проходимо з зони одного поверху в зону-партнер і назад — поверх має змінитись і збігатись з редактором
-      var zA=project.collisions.find(function(c){return c.type==='floorTransition'&&(c.onFloor||1)===1;}), zB=project.collisions.find(function(c){return c.type==='floorTransition'&&c.onFloor===2;});
+      var zA=project.collisions.find(function(c){return c.type==='floorTransition'&&c.toLevel!=null;}), zB=zA&&project.collisions.find(function(c){return c.type==='floorTransition'&&(c.level||0)===zA.toLevel&&c.toLevel===(zA.level||0);});
       out.stairsChecked=!!(zA&&zB); out.stairsMismatch=0; out.stairsFloorChanges=0;
       if(zA&&zB){
         function pick(inZ,notZ){ var xs=inZ.pts.map(function(q){return q.x;}),ys=inZ.pts.map(function(q){return q.y;});
@@ -68,11 +68,11 @@ with sync_playwright() as p:
         var pa=pick(zA,zB), pb=pick(zB,zA), path=[];
         for(var i=0;i<=30;i++) path.push({x:Math.round(pa.x+(pb.x-pa.x)*i/30),y:Math.round(pa.y+(pb.y-pa.y)*i/30)});
         for(var i=30;i>=0;i--) path.push({x:Math.round(pa.x+(pb.x-pa.x)*i/30),y:Math.round(pa.y+(pb.y-pa.y)*i/30)});
-        pvs.on=true; pvs.collide=true; pvs.floor=1; pvs.zone=null; pvs.x=pa.x; pvs.y=pa.y;
-        var st2={x:pa.x,y:pa.y,floor:1,zone:null}; var prev=1;
+        pvs.on=true; pvs.collide=true; pvs.level=(zA.level||0); pvs.zone=null; pvs.x=pa.x; pvs.y=pa.y;
+        var st2={x:pa.x,y:pa.y,level:(zA.level||0),zone:null}; var prev=pvs.level;
         path.forEach(function(q){ pvMoveTo(q.x,q.y); GameCore.step(W,st2,q.x,q.y);
-          if(pvs.floor!==prev){ out.stairsFloorChanges++; prev=pvs.floor; }
-          if(st2.x!==pvs.x||st2.y!==pvs.y||st2.floor!==pvs.floor){ out.stairsMismatch++; st2={x:pvs.x,y:pvs.y,floor:pvs.floor,zone:pvs.zone}; } });
+          if(pvs.level!==prev){ out.stairsFloorChanges++; prev=pvs.level; }
+          if(st2.x!==pvs.x||st2.y!==pvs.y||st2.level!==pvs.level){ out.stairsMismatch++; st2={x:pvs.x,y:pvs.y,level:pvs.level,zone:pvs.zone}; } });
       }
       pvs.on=false;
       return out;}""")

@@ -262,7 +262,7 @@
     }
     var w = iw * p.scaleX, h = ih * p.scaleY;
     var ga = gridAnchorOffset(tile);
-    var ax = p.x + ga.x, ay = p.y + ga.y - floorLift(p);
+    var ax = p.x + ga.x, ay = p.y + ga.y;
     var x0 = ax - w*pv.x, y0 = ay - h*pv.y;
     return { x0:x0, y0:y0, x1:x0+w, y1:y0+h, w:w, h:h, pv:pv };
   }
@@ -280,12 +280,18 @@
     var iw = f.w, ih = img.naturalHeight;
     var w = iw * p.scaleX, h = ih * p.scaleY;
     var ga = gridAnchorOffset(tile);
-    var ax = p.x + ga.x, ay = p.y + ga.y - floorLift(p);
+    var ax = p.x + ga.x, ay = p.y + ga.y;
     var x0 = ax - w*f.pivotX, y0 = ay - h*f.pivotY;
     return { x0:x0, y0:y0, x1:x0+w, y1:y0+h, w:w, h:h, pv:{x:f.pivotX,y:f.pivotY} };
   }
   function getLayer(id){
     return (project.layers && project.layers.find(function(l){return l.id===id;})) || {id:'default', name:t('layerDefaultName')+' 1', visible:true, locked:false};
+  }
+  // Шар, на який лягають тіні об'єктів шару layerId: «шар поверхні», на яку вони падають (налаштовується в меню шару).
+  // Рівень тіні = рівень цього шару (тінь належить поверхні, а не тому, хто її кидає). Не задано — той самий шар.
+  function shadowLayerFor(layerId){
+    var l = getLayer(layerId), t = l && l.shadowLayerId && (project.layers || []).find(function(x){ return x.id === l.shadowLayerId; });
+    return t ? t.id : layerId;
   }
   function getLayerOrder(layerId){
     var idx = (project.layers || []).findIndex(function(l){ return l.id===layerId; });

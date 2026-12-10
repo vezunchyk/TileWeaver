@@ -1,17 +1,17 @@
 /* js/ui/layers.js — Шари та стрічка шарів.
    Звичайний скрипт: спільна глобальна область з рештою файлів. Містить лише оголошення функцій — безпечно завантажувати до решти коду. */
 
-  // ---------- ШАРИ (незалежні від z, лише видимість/блокування/організація) ----------
+  // ---------- ШАРИ: видимість/блокування + РІВЕНЬ (порядок малювання: вищий рівень завжди над нижчим, див. js/sort.js) ----------
   function updateLayersBtnLabel(){ /* стрічка сама показує активний шар підсвіткою, окремий напис не потрібен */ }
   function hideLayerPopup(){ layerPopup.style.display='none'; }
   function renderLayersStrip(){
     layersStrip.innerHTML = '';
-    var displayLayers = project.layers.slice().sort(function(a,b){ return (a.baseZ||0)-(b.baseZ||0); }); // зростання: перший створений шар — зліва, нові шари додаються ПРАВІШЕ (як у більшості редакторів)
+    var displayLayers = project.layers.map(function(l,i){ return {l:l,i:i}; }).sort(function(a,b){ return (SortRules.layerLevel(a.l)-SortRules.layerLevel(b.l)) || (a.i-b.i); }).map(function(o){ return o.l; }); // за рівнем (нижчі зліва), при однаковому — як у списку шарів
     displayLayers.forEach(function(lyr){
       
       var btn = document.createElement('button');
       btn.className = 'layer-btn' + (lyr.id===project.activeLayerId ? ' active':'') + (!lyr.visible ? ' hidden-layer':'');
-      btn.innerHTML = '<span class="lv-eye">'+(lyr.visible?'👁':'✖')+'</span>'+(lyr.locked?'<span class="lv-lock">🔒</span>':'')+'<div style="margin-top:10px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">'+escHtml(lyr.name)+'</div>';
+      btn.innerHTML = '<span class="lv-eye">'+(lyr.visible?'👁':'✖')+'</span>'+(lyr.locked?'<span class="lv-lock">🔒</span>':'')+'<div style="margin-top:10px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">'+escHtml(lyr.name)+' <span style="opacity:.65;font-size:10px">Р'+SortRules.layerLevel(lyr)+'</span></div>';
             var moved = false, startX=0, startY=0; // Видалили lastTapT
       btn.addEventListener('pointerdown', function(e){ moved=false; startX=e.clientX; startY=e.clientY; });
       btn.addEventListener('pointermove', function(e){ if(Math.hypot(e.clientX-startX,e.clientY-startY)>8) moved=true; });
@@ -44,7 +44,8 @@
       // baseZ нового шару = максимум серед ІСНУЮЧИХ ЗАРАЗ шарів + LAYER_Z_STEP. Рахується
       // щоразу наново від актуального стану — якщо, наприклад, 3-й шар (baseZ 30) видалили,
       // а лишились 1 і 2 (10, 20), новий шар отримає 30, а НЕ якесь "успадковане" число.
-      var lyr = {id:id, name:t('layerDefaultName')+' '+n, visible:true, locked:false, baseZ:nextLayerBaseZ()};
+      var curL = project.layers.find(function(l){ return l.id===project.activeLayerId; });
+      var lyr = {id:id, name:t('layerDefaultName')+' '+n, visible:true, locked:false, level:SortRules.layerLevel(curL), baseZ:nextLayerBaseZ()}; // рівень нового шару = рівень активного
       project.layers.push(lyr);
       project.activeLayerId = id;
       saveActiveProject(); renderLayersStrip();
@@ -56,6 +57,10 @@
     gearBtn.addEventListener('click', function(){ showLayerGearMenu(gearBtn); });
     layersStrip.appendChild(gearBtn);
   }
+    function shadowLayerLabel(lyr){
+    var t = lyr.shadowLayerId && project.layers.find(function(l){ return l.id === lyr.shadowLayerId; });
+    return t ? t.name + ' (Р' + SortRules.layerLevel(t) + ')' : 'той самий шар';
+  }
     function showLayerGearMenu(btnEl){
     var lyr = project.layers.find(function(l){return l.id===project.activeLayerId;});
     if(!lyr) return;
@@ -63,9 +68,8 @@
     layerPopup.innerHTML =
       '<button data-a="lock">'+(lyr.locked ? '🔓 '+t('unlockBtn') : '🔒 '+t('lockBtn'))+'</button>'+
       '<button data-a="rename">'+t('renameBtn2')+'</button>'+
-      '<button data-a="up">'+t('moveUpBtn')+'</button>'+
-      '<button data-a="down">'+t('moveDownBtn')+'</button>'+
-      '<button data-a="depth">'+t('changeDepthBtn')+'</button>'+
+      '<button data-a="level">🎚 Рівень шару: '+SortRules.layerLevel(lyr)+'</button>'+
+      '<button data-a="shadowlayer">🌑 Тіні цього шару: '+escHtml(shadowLayerLabel(lyr))+'</button>'+
       '<button data-a="merge">'+t('mergeVisibleBtn')+'</button>'+
       '<button class="del" data-a="del">'+t('delLayerFullBtn')+'</button>';
     layerPopup.style.left = Math.max(4, Math.min(window.innerWidth-160, rect.left-100)) + 'px';
@@ -82,30 +86,33 @@
       } else if(a==='rename'){
         var nn = prompt(t('renameLayerPrompt'), lyr.name);
         if(nn){ pushUndo(); lyr.name = nn; saveActiveProject(); renderLayersStrip(); }
-      } else if(a==='up'){
-        pushUndo();
-        // baseZ тепер впливає ТІЛЬКИ на те, з якого z почнуться НОВІ обʼєкти на цьому шарі
-        // (newPlacementZ = baseZ+1). Вже розміщені обʼєкти не перемальовуються — їхній z
-        // абсолютний і незмінний, "Підняти/Опустити" на них заднім числом не діє.
-        lyr.baseZ = (lyr.baseZ||0) + LAYER_Z_STEP;
-        saveActiveProject(); render(); renderLayersStrip();
-      } else if(a==='down'){
-        pushUndo();
-        lyr.baseZ = (lyr.baseZ||0) - LAYER_Z_STEP;
-        saveActiveProject(); render(); renderLayersStrip();
-      } else if(a==='depth'){
-        var dv = prompt('Порядок шару зараз: '+(lyr.baseZ||0)+'. Введи нове число:', String(lyr.baseZ||0));
-        if(dv!==null){
-          var delta = parseInt(dv);
-          if(!isNaN(delta)){
+      } else if(a==='level'){
+        // РІВЕНЬ шару = головний ключ порядку малювання. Число, може бути від'ємним; однакові рівні в різних шарів — дозволені.
+        var lv = prompt('Рівень шару (число, може бути від\'ємним). Вищий рівень малюється над нижчим:', String(SortRules.layerLevel(lyr)));
+        if(lv!==null){
+          var lvn = parseInt(lv);
+          if(!isNaN(lvn)){ pushUndo(); lyr.level = lvn; saveActiveProject(); render(); renderLayersStrip(); }
+        }
+      } else if(a==='shadowlayer'){
+        // Тінь належить поверхні, на яку падає: її рівень = рівень шару, обраного тут. 0 = на тому ж шарі, що й об'єкт.
+        var others = project.layers.filter(function(l){ return l.id !== lyr.id; });
+        if(!others.length){ toast('Потрібен ще один шар — шар поверхні'); hideLayerPopup(); return; }
+        var curIdx = 0; others.forEach(function(l, i){ if(l.id === lyr.shadowLayerId) curIdx = i + 1; });
+        var sv = prompt('Куди класти тіні об\'єктів цього шару (шар поверхні, на яку вони падають).\n0 = на тому ж шарі\n' +
+          others.map(function(l, i){ return (i + 1) + ' = ' + l.name + ' (Р' + SortRules.layerLevel(l) + ')'; }).join('\n'), String(curIdx));
+        if(sv !== null){
+          var sn = parseInt(sv);
+          if(!isNaN(sn) && sn >= 0 && sn <= others.length){
             pushUndo();
-            lyr.baseZ = delta;
-            saveActiveProject(); render(); renderLayersStrip();
+            if(sn === 0) delete lyr.shadowLayerId; else lyr.shadowLayerId = others[sn - 1].id;
+            placementsEpoch++; saveActiveProject(); render(); renderLayersStrip();
           }
         }
       } else if(a==='merge'){
         var visLayers = project.layers.filter(function(l){ return l.visible && !l.locked; });
         if(visLayers.length < 2){ toast(t('toastNeedTwoLayers')); hideLayerPopup(); return; }
+        var mLv = SortRules.layerLevel(visLayers[0]);
+        if(visLayers.some(function(l){ return SortRules.layerLevel(l) !== mLv; })){ toast('Об\'єднати можна лише шари з однаковим рівнем'); hideLayerPopup(); return; }
         if(confirm(t('confirmMergeLayers'))){
           pushUndo();
           // z ТЕПЕР АБСОЛЮТНИЙ і не залежить від baseZ шару — тому merge більше НЕ рахує

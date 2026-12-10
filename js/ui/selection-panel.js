@@ -131,7 +131,7 @@
       ent.tid = tid;
     }
     if(!sp){
-      sp = { id:'p'+(placeIdCounter++), tileId:tid, x:par.x+ent.dx, y:par.y+ent.dy, z:par.z, layerId:par.layerId, scaleX:1, scaleY:1, flipX:false, flipY:false, rotation:0, shadowOf:par.id, sdx:ent.dx, sdy:ent.dy, defDx:ent.dx, defDy:ent.dy };
+      sp = { id:'p'+(placeIdCounter++), tileId:tid, x:par.x+ent.dx, y:par.y+ent.dy, z:par.z, layerId:shadowLayerFor(par.layerId), scaleX:1, scaleY:1, flipX:false, flipY:false, rotation:0, shadowOf:par.id, sdx:ent.dx, sdy:ent.dy, defDx:ent.dx, defDy:ent.dy };
       project.placements.push(sp);
     } else {
       sp.tileId = tid;
@@ -170,7 +170,7 @@
       // z тіні = z обʼєкта + власне зміщення. Якщо z тіні змінили вручну (кнопки ▲/▼), запамʼятовуємо різницю
       if(p.lastZ !== undefined && p.z !== p.lastZ) p.zOff = p.z - par.z;
       p.z = par.z + (p.zOff || 0); p.lastZ = p.z;
-      p.layerId = par.layerId; // порядок тіні визначає її клас (ТІНЬ), а не sortY
+      p.layerId = shadowLayerFor(par.layerId); // тінь лежить на шарі поверхні (рівень тіні = рівень цього шару); порядок у рівні визначає клас ТІНЬ
       var mem = null;
       if(p.shadowMembers){
         mem = p.shadowMembers.map(function(id){ return map[id]; }).filter(Boolean);

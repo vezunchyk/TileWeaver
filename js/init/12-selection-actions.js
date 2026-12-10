@@ -474,7 +474,7 @@
         octx.fillRect(0,0,sw,sh);
         var shadowTileId = addTileFromDataURL(t('shadowTileName')+'_'+(srcTile.name||p.tileId), off.toDataURL(), srcTile.folderId);
         var offX = Math.round(b.w*0.12), offY = Math.round(b.h*0.32);
-        var np = { id:'p'+(placeIdCounter++), tileId:shadowTileId, x:px(p.x+offX), y:px(p.y+offY), z:p.z, layerId:p.layerId, scaleX:1, scaleY:1, flipX:false, flipY:false, rotation:0 };
+        var np = { id:'p'+(placeIdCounter++), tileId:shadowTileId, x:px(p.x+offX), y:px(p.y+offY), z:p.z, layerId:shadowLayerFor(p.layerId), scaleX:1, scaleY:1, flipX:false, flipY:false, rotation:0 };
         project.placements.push(np);
         selected = {type:'placement', id:np.id};
         tool = 'pan'; updateToolButtons();
@@ -502,7 +502,7 @@
         octx2.fill();
         var shadowTileId2 = addTileFromDataURL(t('shadowTileName')+'_oval_'+(project.tiles[p.tileId]&&project.tiles[p.tileId].name||p.tileId), offc.toDataURL(), project.tiles[p.tileId]&&project.tiles[p.tileId].folderId);
         var offX2 = Math.round(bo.w*0.02), offY2 = Math.round(bo.h*0.42);
-        var np2 = { id:'p'+(placeIdCounter++), tileId:shadowTileId2, x:px(p.x+offX2), y:px(p.y+offY2), z:p.z, layerId:p.layerId, scaleX:1, scaleY:1, flipX:false, flipY:false, rotation:0 };
+        var np2 = { id:'p'+(placeIdCounter++), tileId:shadowTileId2, x:px(p.x+offX2), y:px(p.y+offY2), z:p.z, layerId:shadowLayerFor(p.layerId), scaleX:1, scaleY:1, flipX:false, flipY:false, rotation:0 };
         project.placements.push(np2);
         selected = {type:'placement', id:np2.id};
         tool = 'pan'; updateToolButtons();
@@ -563,7 +563,7 @@
     } else {
       var sc = project.collisions.find(function(cc){return cc.id===selected.id;});
       if(!sc) return;
-      if(act==='cfloor'){ pushUndo(); var nfl=parseInt(prompt('Поверх колізії (число):', sc.onFloor||1)); if(!isNaN(nfl)&&nfl>=1) sc.onFloor=nfl; render(); saveActiveProject(); return; }
+      if(act==='cfloor'){ var nfl=parseInt(prompt('Рівень колізії (число, може бути від\'ємним):', sc.level||0)); if(isNaN(nfl)) return; pushUndo(); sc.level=nfl; render(); saveActiveProject(); return; }
       if(act==='cunlock'){
         if(!confirm(t('confirmUnlockThisCollision'))) return;
         pushUndo();
@@ -583,7 +583,7 @@
         var order = ['solid','trigger','floorTransition'];
         var idx = order.indexOf(sc.type||'solid');
         sc.type = order[(idx+1)%order.length];
-        if(sc.type==='solid'){ delete sc.group; delete sc.floor; delete sc.fromFloor; delete sc.toFloor; }
+        if(sc.type==='solid'){ delete sc.group; delete sc.floor; delete sc.toLevel; }
         else promptCollisionMeta(sc);
         render(); saveActiveProject(); toast(t('toastSpawnTypeIs').replace('{name}', sc.type));
         return;
@@ -597,8 +597,8 @@
         ns.type = sc.type || 'solid';
         if(sc.group!=null) ns.group = sc.group;
         if(sc.floor!=null) ns.floor = sc.floor;
-        if(sc.fromFloor!=null) ns.fromFloor = sc.fromFloor;
-        if(sc.toFloor!=null) ns.toFloor = sc.toFloor;
+        if(sc.level!=null) ns.level = sc.level;
+        if(sc.toLevel!=null) ns.toLevel = sc.toLevel;
         project.collisions.push(ns);
         selected = {type:'collision', id:ns.id};
         tool = 'pan'; updateToolButtons();

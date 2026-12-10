@@ -2,7 +2,8 @@
    Підключати після js/sort.js. Працює і в браузері (window.GameCore), і в Node (require).
 
    Це ВИТЯГ з редактора, а не нова логіка: геометрія тайла (geometry.js), порядок малювання (preview.js + sort.js),
-   колізії й переходи між поверхами (preview.js). Звіряється з редактором тестом tests/parity.py.
+   колізії й переходи між РІВНЯМИ (preview.js). Звіряється з редактором тестом tests/parity.py.
+   Порядок малювання: рівень шару -> тег -> y -> позиція шару -> номер (js/sort.js). Поверх групи (будинку) порядок не чіпає.
    Опис правил і формату даних: GAME-SPEC.md.
 
    «Світ» (world) будується з JSON-експорту редактора:
@@ -21,20 +22,21 @@
   function makeWorld(data, sizes){
     var W = {
       gridType: data.gridType || 'iso', cellSize: data.cellSize || 64,
-      floorH: data.floorH > 0 ? data.floorH : 64,
       tiles: data.tiles || {}, folders: data.tileFolders || [],
       placements: data.placements || [], collisions: data.collisions || [],
-      size: sizes || {}
+      size: sizes || {}, layers: {}
     };
-    W.fallback = !anyFloorTag(W);
+    (data.layers || []).forEach(function(l, i){ W.layers[l.id] = { level: S.layerLevel(l), li: i }; });
     return W;
   }
   function setImageSize(W, tileId, w, h){ W.size[tileId] = { w: w, h: h }; }
 
-  // ---------- поверхи ----------
+  // ---------- поверх групи та рівень шару ----------
+  // Поверх групи (будинку) — лише для ховання верхніх поверхів/даху й переходів; на порядок малювання НЕ впливає.
   function floorOf(p){ return p.isRoof ? 1000 : ((p.floor >= 1) ? Math.min(15, Math.floor(p.floor)) : 1); }
-  // Підйом тайла вгору (px). Поверх мають ЛИШЕ тайли з групою.
-  function liftOf(W, p){ return p.group ? S.liftY(p.floor, W.floorH) : 0; }
+  // Рівень шару розміщення (порядок малювання). Експорт редактора вписує його в p.level; інакше береться з шарів.
+  function layerInfo(W, p){ return W.layers[p.layerId] || { level: 0, li: 0 }; }
+  function levelOf(W, p){ return (typeof p.level === 'number' && isFinite(p.level)) ? p.level : layerInfo(W, p).level; }
 
   // ---------- геометрія ----------
   function diamondVertices(W){
@@ -90,7 +92,7 @@
     return Math.min(tile.animFrames - 1, Math.floor(el / ms));
   }
 
-  // Рамка тайла на екрані (вже піднята на поверх). frameIdx — поточний кадр (для тайлів із кадрами різної ширини).
+  // Рамка тайла на екрані (там, де він намальований). frameIdx — поточний кадр (для тайлів із кадрами різної ширини).
   function box(W, p, frameIdx){
     var tile = W.tiles[p.tileId], sz = W.size[p.tileId];
     var iw = sz ? sz.w : 64, ih = sz ? sz.h : 64, pv;
@@ -101,7 +103,7 @@
       pv = tilePivot(tile);
     }
     var w = iw * p.scaleX, h = ih * p.scaleY, ga = anchor(W, tile);
-    var ax = p.x + ga.x, ay = p.y + ga.y - liftOf(W, p);
+    var ax = p.x + ga.x, ay = p.y + ga.y;
     var x0 = ax - w * pv.x, y0 = ay - h * pv.y;
     return { x0:x0, y0:y0, x1:x0+w, y1:y0+h, w:w, h:h, pv:pv };
   }
@@ -124,15 +126,8 @@
   }
 
   // ---------- класи малювання (теги) ----------
-  function isFloorTag(v){ return typeof v === 'string' && v.trim().toLowerCase() === 'підлога'; }
-  function isFallbackFolder(f){ return /^(ромби|плита)$/i.test(String((f && f.name) || '').trim()); }
   function folderById(W, id){ for(var i = 0; i < W.folders.length; i++) if(W.folders[i].id === id) return W.folders[i]; return null; }
-  function anyFloorTag(W){
-    if(W.placements.some(function(p){ return isFloorTag(p.tag); })) return true;
-    if(Object.keys(W.tiles).some(function(id){ return isFloorTag(W.tiles[id].tag); })) return true;
-    return W.folders.some(function(f){ return isFloorTag(f.tag); });
-  }
-  // Клас тайла за тегом тайла, потім папок угору. Якщо тегів «підлога» ніде нема — запасне правило: папки «Ромби»/«Плита».
+  // Клас тайла за тегом тайла, потім папок угору. Жодних здогадок за назвою папки.
   function tileClass(W, tileId){
     var t = W.tiles[tileId], res = -1;
     if(t){
@@ -141,7 +136,6 @@
       for(var n = 0; res < 0 && fid && n < 50; n++){
         var f = folderById(W, fid); if(!f) break;
         res = S.classFromTag(f.tag);
-        if(res < 0 && W.fallback && isFallbackFolder(f)) res = S.CLS.FLOOR;
         fid = f.parentId;
       }
     }
@@ -152,47 +146,38 @@
     var c = S.classFromTag(p.tag);
     return c >= 0 ? c : tileClass(W, p.tileId);
   }
-  // «Підлога» у значенні детекції будинку (лише тег «підлога» на розміщенні/тайлі/папці, або запасне правило папок)
-  function isGround(W, p){
-    if(isFloorTag(p.tag)) return true;
-    var t = W.tiles[p.tileId]; if(!t) return false;
-    if(isFloorTag(t.tag)) return true;
-    var fid = t.folderId;
-    for(var n = 0; fid && n < 50; n++){
-      var f = folderById(W, fid); if(!f) break;
-      if(isFloorTag(f.tag) || (W.fallback && isFallbackFolder(f))) return true;
-      fid = f.parentId;
-    }
-    return false;
-  }
+  // «Підлога» у значенні детекції будинку: клас ПІДЛОГА (тег на розміщенні, тайлі чи папці)
+  function isGround(W, p){ return placementClass(W, p) === S.CLS.FLOOR; }
 
   // ---------- порядок малювання ----------
   function sortY(W, p){ var t = W.tiles[p.tileId], ga = t ? anchor(W, t) : { x:0, y:0 }; return p.y + ga.y; }
   function item(W, p, n){
-    return { p:p, cls:placementClass(W, p), group:p.group || null, floor:p.group ? floorOf(p) : 1, y:sortY(W, p), z:p.z || 0, n:n };
+    var inf = layerInfo(W, p);
+    return { p:p, cls:placementClass(W, p), level:levelOf(W, p), li:inf.li, y:sortY(W, p), n:n };
   }
-  // actor = { x, y, floor } — ноги персонажа. Повертає масив розміщень у порядку малювання (знизу вгору)
+  // actor = { x, y, level } — ноги персонажа і його РІВЕНЬ. Повертає масив розміщень у порядку малювання (знизу вгору)
   // з маркером GameCore.ACTOR на місці персонажа. Без actor — лише тайли.
+  // Групи, у яких стоїть персонаж: ноги на ромбі «Підлоги» групи НА ЙОГО РІВНІ. Значення = поверх групи цього тайла.
   function insideGroups(W, actor){
-    var set = {}, lift = S.liftY(actor.floor, W.floorH);
+    var set = {};
     W.placements.forEach(function(p){
-      if(!p.group || p.isRoof || set[p.group]) return;
-      if(floorOf(p) !== actor.floor || !isGround(W, p)) return;
+      if(!p.group || p.isRoof) return;
+      if(levelOf(W, p) !== actor.level || !isGround(W, p)) return;
       var b = officialBox(W, p), cx = (b.x0 + b.x1) / 2, cy = b.y0 + 16.5, hw = (b.x1 - b.x0) / 2, hh = 16.5;
-      if(Math.abs(actor.x - cx) / (hw + 8) + Math.abs(actor.y - lift - cy) / (hh + 4) <= 1) set[p.group] = true;
+      if(Math.abs(actor.x - cx) / (hw + 8) + Math.abs(actor.y - cy) / (hh + 4) <= 1){
+        var fl = floorOf(p);
+        if(set[p.group] == null || fl > set[p.group]) set[p.group] = fl;
+      }
     });
     return set;
   }
   function drawOrder(W, list, actor){
     var inside = actor ? insideGroups(W, actor) : {}, items = [], n = 0;
     list.forEach(function(p){
-      if(actor && p.group && inside[p.group] && (p.isRoof || floorOf(p) > actor.floor)) return; // верхні поверхи й дах сховано
+      if(actor && p.group && inside[p.group] != null && (p.isRoof || floorOf(p) > inside[p.group])) return; // верхні поверхи й дах сховано
       items.push(item(W, p, n++));
     });
-    if(actor){
-      var g = null; for(var k in inside){ if(inside[k]){ g = k; break; } }
-      items.push({ p:ACTOR, cls:S.CLS.STAND, group:g, floor:actor.floor, y:actor.y, z:1e9, n:n });
-    }
+    if(actor) items.push({ p:ACTOR, cls:S.CLS.STAND, level:actor.level, li:1e9, y:actor.y, n:n });
     S.sortItems(items);
     return items.map(function(it){ return it.p; });
   }
@@ -231,13 +216,13 @@
     if(c.type && c.type !== 'solid') out.type = c.type;
     return out;
   }
-  // Суцільні колізії поверху floor. frameIndexOf(p) — поточний кадр анімації розміщення (за замовчуванням: фіксований animFrame або 0).
-  function colliders(W, floor, frameIndexOf){
+  // Суцільні колізії рівня level. frameIndexOf(p) — поточний кадр анімації розміщення (за замовчуванням: фіксований animFrame або 0).
+  function colliders(W, level, frameIndexOf){
     var out = [];
-    W.collisions.forEach(function(s){ if((s.type || 'solid') !== 'solid') return; if((s.onFloor || 1) !== floor) return; out.push(s); });
+    W.collisions.forEach(function(s){ if((s.type || 'solid') !== 'solid') return; if((s.level || 0) !== level) return; out.push(s); });
     W.placements.forEach(function(p){
       var tile = W.tiles[p.tileId];
-      if(!tile || !Array.isArray(tile.frames) || p.isRoof || floorOf(p) !== floor) return;
+      if(!tile || !Array.isArray(tile.frames) || p.isRoof || levelOf(W, p) !== level) return;
       var fi = frameIndexOf ? frameIndexOf(p) : frameIndex(tile, p); if(!tile.frames[fi]) fi = 0;
       var f = tile.frames[fi]; if(!f || !f.collisions) return;
       f.collisions.forEach(function(c){ var w = frameCollWorld(W, c, p, tile, fi); if(w && (w.type || 'solid') === 'solid') out.push(w); });
@@ -248,7 +233,7 @@
     for(var k = 0; k < FOOT.length; k++) for(var i = 0; i < cols.length; i++) if(shapeHas(cols[i], x + FOOT[k][0], y + FOOT[k][1])) return true;
     return false;
   }
-  // Рух персонажа st={x,y,floor,zone} до (tx,ty): кроки ~2px від поточної позиції; упирається й ковзає вздовж колізії.
+  // Рух персонажа st={x,y,level,zone} до (tx,ty): кроки ~2px від поточної позиції; упирається й ковзає вздовж колізії.
   // Якщо вже стоїть усередині колізії — вільно виходить.
   function moveTo(st, cols, tx, ty){
     if(!cols.length || blockedAt(cols, st.x, st.y)){ st.x = tx; st.y = ty; return st; }
@@ -264,48 +249,49 @@
     return st;
   }
 
-  // ---------- переходи між поверхами (колізії типу floorTransition) ----------
-  // Поки персонаж у зоні СВОГО поверху (onFloor і fromFloor = його поверх) — він лишається на ньому.
-  // Вийшов із неї в зону-партнер (toFloor = його поверх) — міняє поверх на fromFloor партнера. Вийшов у нікуди — без змін.
-  function zoneFrom(z){ return z.fromFloor ? z.fromFloor : (z.onFloor || 1); }
-  function updateFloorByZones(W, st){
-    var zs = W.collisions.filter(function(z){ return z.type === 'floorTransition'; });
+  // ---------- переходи між рівнями (колізії типу floorTransition) ----------
+  // ПАРНІ зони: зона має свій рівень (level) і рівень, куди веде (toLevel). Пара: зона «1 -> 2» і впритик до неї «2 -> 1».
+  // Поки персонаж у зоні СВОГО рівня — лишається на ньому. Вийшов з неї в парну зону (її level = toLevel попередньої,
+  // а її toLevel = його поточний рівень) — міняє рівень. Вийшов у нікуди — без змін.
+  function updateLevelByZones(W, st){
+    var zs = W.collisions.filter(function(z){ return z.type === 'floorTransition' && z.toLevel != null; });
     if(!zs.length){ st.zone = null; return st; }
     function own(){
-      for(var i = 0; i < zs.length; i++){ var z = zs[i]; if((z.onFloor || 1) === st.floor && zoneFrom(z) === st.floor && shapeHas(z, st.x, st.y)) return z; }
+      for(var i = 0; i < zs.length; i++){ var z = zs[i]; if((z.level || 0) === st.level && shapeHas(z, st.x, st.y)) return z; }
       return null;
     }
     var o = own();
     if(o){ st.zone = o.id; return st; }
     if(!st.zone) return st;
+    var prev = zs.find(function(z){ return z.id === st.zone; });
     st.zone = null;
     for(var i = 0; i < zs.length; i++){
       var z = zs[i];
-      if(z.toFloor === st.floor && zoneFrom(z) !== st.floor && shapeHas(z, st.x, st.y)){
-        st.floor = zoneFrom(z);
+      if(z.toLevel === st.level && (z.level || 0) !== st.level && (!prev || (z.level || 0) === prev.toLevel) && shapeHas(z, st.x, st.y)){
+        st.level = z.level || 0;
         var o2 = own(); st.zone = o2 ? o2.id : null;
         return st;
       }
     }
     return st;
   }
-  // Один крок гри: рух + перехід поверху. Повертає st.
+  // Один крок гри: рух + перехід рівня. Повертає st.
   function step(W, st, tx, ty, frameIndexOf){
-    moveTo(st, colliders(W, st.floor, frameIndexOf), tx, ty);
-    return updateFloorByZones(W, st);
+    moveTo(st, colliders(W, st.level, frameIndexOf), tx, ty);
+    return updateLevelByZones(W, st);
   }
-  // Де малювати персонажа (ноги) на екрані: y піднятий на поверх
-  function actorScreenY(W, st){ return st.y - S.liftY(st.floor, W.floorH); }
+  // Де малювати персонажа (ноги) на екрані: просто його y (висот поверхів немає — кожен рівень живе в координатах, де його видно)
+  function actorScreenY(W, st){ return st.y; }
 
   var api = {
     ACTOR: ACTOR, FOOT: FOOT, makeWorld: makeWorld, setImageSize: setImageSize,
-    floorOf: floorOf, liftOf: liftOf, liftY: S.liftY, frameIndex: frameIndex,
+    floorOf: floorOf, levelOf: levelOf, frameIndex: frameIndex,
     diamondVertices: diamondVertices, pointOnDiamond: pointOnDiamond, tilePivot: tilePivot, anchor: anchor,
     box: box, officialBox: officialBox, drawParams: drawParams,
-    isFloorTag: isFloorTag, anyFloorTag: anyFloorTag, tileClass: tileClass, placementClass: placementClass, isGround: isGround,
+    tileClass: tileClass, placementClass: placementClass, isGround: isGround,
     sortY: sortY, insideGroups: insideGroups, drawOrder: drawOrder,
     pointInPoly: pointInPoly, shapeHas: shapeHas, frameCollWorld: frameCollWorld, colliders: colliders, blockedAt: blockedAt,
-    moveTo: moveTo, updateFloorByZones: updateFloorByZones, step: step, actorScreenY: actorScreenY
+    moveTo: moveTo, updateLevelByZones: updateLevelByZones, step: step, actorScreenY: actorScreenY
   };
   if(typeof module !== 'undefined' && module.exports) module.exports = api;
   root.GameCore = api;

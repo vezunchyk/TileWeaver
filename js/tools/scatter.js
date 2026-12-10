@@ -69,7 +69,7 @@
     // Примусово округлюємо кожну координату, щоб уникнути субпіксельного мила
     return { 
       x: Math.round(x * view.zoom + view.panX), 
-      y: Math.round((y - w2sLift) * view.zoom + view.panY) 
+      y: Math.round(y * view.zoom + view.panY) 
     }; 
     }
   function worldToOffscreen(x, y, offPanX, offPanY){

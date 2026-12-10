@@ -9,7 +9,6 @@
     var r = wrap.getBoundingClientRect();
     var center = screenToWorld(r.width/2, r.height/2);
     if(snapOn){ var sp = snapPoint(center.x, center.y); center = sp; }
-    center = { x:center.x, y:center.y + editFloorLift() }; // вставка кладе тайли на активний поверх у ті самі клітинки
     pushUndo();
     if(clipboard.type==='single'){
       var np = { id:'p'+(placeIdCounter++), tileId:clipboard.tileId, x:px(center.x), y:px(center.y), z:clipboard.z, layerId:project.activeLayerId, scaleX:clipboard.scaleX, scaleY:clipboard.scaleY, flipX:clipboard.flipX, flipY:clipboard.flipY, rotation:clipboard.rotation, skewX:clipboard.skewX };

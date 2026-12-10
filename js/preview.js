@@ -1,47 +1,12 @@
 /* js/preview.js — Режим «👁 Перегляд» (персонаж): стан pvs, порядок малювання, кнопки й жести.
    Звичайний скрипт: спільна глобальна область з рештою файлів. Містить лише оголошення функцій — безпечно завантажувати до решти коду. */
 
-  function pvIsFloorTag(v){ return typeof v === 'string' && v.trim().toLowerCase() === 'підлога'; }
-  function pvTileIsGround(tileId){
-    if(pvTileGround && pvTileGround.has(tileId)) return pvTileGround.get(tileId);
-    var t = project.tiles[tileId], res = false;
-    if(t){
-      if(pvIsFloorTag(t.tag)) res = true;
-      var fid = t.folderId;
-      for(var n=0; !res && fid && n<50; n++){
-        var f = (project.tileFolders||[]).find(function(x){ return x.id === fid; });
-        if(!f) break;
-        if(pvIsFloorTag(f.tag) || (pvs.fallback && /^(ромби|плита)$/i.test(String(f.name||'').trim()))) res = true;
-        fid = f.parentId;
-      }
-    }
-    if(pvTileGround) pvTileGround.set(tileId, res);
-    return res;
-  }
-  function pvIsGround(p){ return pvIsFloorTag(p.tag) || pvTileIsGround(p.tileId); }
-  // Тег «балка» (як «над гравцем» у грі): на розміщенні, на тайлі або на папці тайла (включно з батьківськими).
-  function pvIsBeamTag(v){ return typeof v === 'string' && v.trim().toLowerCase() === 'балка'; }
-  function pvTileIsBeam(tileId, cache){
-    if(cache && cache.has(tileId)) return cache.get(tileId);
-    var t = project.tiles[tileId], res = false;
-    if(t){
-      if(pvIsBeamTag(t.tag)) res = true;
-      var fid = t.folderId;
-      for(var n=0; !res && fid && n<50; n++){
-        var f = (project.tileFolders||[]).find(function(x){ return x.id === fid; });
-        if(!f) break;
-        if(pvIsBeamTag(f.tag)) res = true;
-        fid = f.parentId;
-      }
-    }
-    if(cache) cache.set(tileId, res);
-    return res;
-  }
-  function pvIsBeam(p, cache){ return pvIsBeamTag(p.tag) || pvTileIsBeam(p.tileId, cache); }
+  /* ---- Порядок малювання «Перегляду» (правило — у js/sort.js): рівень шару -> тег -> y -> позиція шару -> номер ---- */
+  // Поверх групи (будинку) на порядок не впливає — лише ховає верхні поверхи й дах, коли персонаж усередині.
   function pvFloorOf(p){ return p.isRoof ? 1000 : ((p.floor >= 1) ? Math.min(15, Math.floor(p.floor)) : 1); }
   function pvSy(p){ var t = project.tiles[p.tileId], ga = t ? gridAnchorOffset(t) : {x:0,y:0}; return p.y + ga.y; } // лінія сортування = Y точки привʼязки (pivot), як у Unity
-  // ---- Клас малювання і елемент сортування (правило — у js/sort.js) ----
-  var dcMemo = null, dcFallback = false;
+  var dcMemo = null, lvMemo = null;
+  // Клас з тега: тег тайла, далі тег його папки (і батьківських папок). Жодних здогадок за назвою папки.
   function tileDrawClass(tileId){
     if(dcMemo && dcMemo.has(tileId)) return dcMemo.get(tileId);
     var t = project.tiles[tileId], res = -1;
@@ -52,7 +17,6 @@
         var f = (project.tileFolders||[]).find(function(x){ return x.id === fid; });
         if(!f) break;
         res = SortRules.classFromTag(f.tag);
-        if(res < 0 && dcFallback && /^(ромби|плита)$/i.test(String(f.name||'').trim())) res = SortRules.CLS.FLOOR;
         fid = f.parentId;
       }
     }
@@ -65,10 +29,20 @@
     var c = SortRules.classFromTag(p.tag);
     return c >= 0 ? c : tileDrawClass(p.tileId);
   }
-  // Поверх має лише тайл із групою (дах = 1000). Без групи поверху немає.
-  function drawItem(p, n){ return { p:p, cls:drawClass(p), group:p.group || null, floor:p.group ? pvFloorOf(p) : 1, y:pvSy(p), z:p.z || 0, n:n }; }
-  function drawSortBegin(){ dcMemo = new Map(); dcFallback = pvs.on ? !!pvs.fallback : !pvAnyFloorTag(); }
-  function drawSortEnd(){ dcMemo = null; }
+  // Рівень і позиція шару розміщення (під час сортування — з кешу).
+  function layerInfoOf(layerId){
+    if(lvMemo){ var m = lvMemo.get(layerId); if(m) return m; }
+    var arr = project.layers || [], idx = -1;
+    for(var i = 0; i < arr.length; i++) if(arr[i].id === layerId){ idx = i; break; }
+    return { level: idx < 0 ? 0 : SortRules.layerLevel(arr[idx]), li: idx < 0 ? 0 : idx };
+  }
+  function pvLevelOf(p){ return layerInfoOf(p.layerId).level; }
+  function drawItem(p, n){ var inf = layerInfoOf(p.layerId); return { p:p, cls:drawClass(p), level:inf.level, li:inf.li, y:pvSy(p), n:n }; }
+  function drawSortBegin(){
+    dcMemo = new Map(); lvMemo = new Map();
+    (project.layers || []).forEach(function(l, i){ if(!lvMemo.has(l.id)) lvMemo.set(l.id, { level: SortRules.layerLevel(l), li: i }); });
+  }
+  function drawSortEnd(){ dcMemo = null; lvMemo = null; }
   function sortPlacements(list){
     drawSortBegin();
     var items = list.map(function(p, i){ return drawItem(p, i); });
@@ -76,24 +50,25 @@
     drawSortEnd();
     return items.map(function(it){ return it.p; });
   }
-  function pvAnyFloorTag(){
-    if(project.placements.some(function(p){ return pvIsFloorTag(p.tag); })) return true;
-    if(Object.keys(project.tiles).some(function(id){ return pvIsFloorTag(project.tiles[id].tag); })) return true;
-    return (project.tileFolders||[]).some(function(f){ return pvIsFloorTag(f.tag); });
+  // Усі рівні шарів проєкту за зростанням (для кнопки рівня персонажа)
+  function pvLevels(){
+    var seen = {}, out = [];
+    (project.layers || []).forEach(function(l){ var v = SortRules.layerLevel(l); if(!seen[v]){ seen[v] = 1; out.push(v); } });
+    return out.sort(function(a, b){ return a - b; });
   }
-  function pvMaxFloor(){
-    var mx = 1;
-    project.placements.forEach(function(p){ if(!p.isRoof && p.floor > mx) mx = Math.min(15, Math.floor(p.floor)); });
-    return mx;
-  }
-  // Групи, у яких стоїть персонаж: ноги на ромбі «Підлоги» цієї групи на поточному поверсі (запас 8x4 px, як у грі).
+  function pvOverlapsActor(b){ var ay = pvs.y; return !(b.x0 >= pvs.x + PV_HALF_W || b.x1 <= pvs.x - PV_HALF_W || b.y0 >= ay || b.y1 <= ay - PV_H); }
+  // Групи (будинки), у яких стоїть персонаж: ноги на ромбі «Підлоги» цієї групи НА ЙОГО РІВНІ (запас 8x4 px, як у грі).
+  // Значення = поверх групи тайла, на якому він стоїть: усе вище цього поверху й дах ховаються.
   function pvInsideGroups(){
     var set = {};
     project.placements.forEach(function(p){
-      if(!p.group || p.isRoof || set[p.group]) return;
-      if(pvFloorOf(p) !== pvs.floor || !pvIsGround(p)) return;
+      if(!p.group || p.isRoof) return;
+      if(pvLevelOf(p) !== pvs.level || drawClass(p) !== SortRules.CLS.FLOOR) return;
       var b = placementBBox(p), cx = (b.x0 + b.x1) / 2, cy = b.y0 + 16.5, hw = (b.x1 - b.x0) / 2, hh = 16.5;
-      if(Math.abs(pvs.x - cx) / (hw + 8) + Math.abs(pvs.y - pvLiftY() - cy) / (hh + 4) <= 1) set[p.group] = true;
+      if(Math.abs(pvs.x - cx) / (hw + 8) + Math.abs(pvs.y - cy) / (hh + 4) <= 1){
+        var fl = pvFloorOf(p);
+        if(set[p.group] == null || fl > set[p.group]) set[p.group] = fl;
+      }
     });
     return set;
   }
@@ -103,41 +78,34 @@
     if(tl && hasVariableFrames(tl)) return placementRenderBBox(p, getAnimFrameIndex(tl, p));
     return placementBBox(p);
   }
-  function pvLiftY(){ return SortRules.liftY(pvs.floor, floorH()); }
-  function pvOverlapsActor(b){ var ay = pvs.y - pvLiftY(); return !(b.x0 >= pvs.x + PV_HALF_W || b.x1 <= pvs.x - PV_HALF_W || b.y0 >= ay || b.y1 <= ay - PV_H); }
   function pvBuildOrder(vis){
-    pvTileGround = new Map();
     drawSortBegin();
     var inside = pvInsideGroups();
-    pvs.inside = Object.keys(inside);
+    pvs.inside = Object.keys(inside).map(function(g){ return g + ' (пов. ' + inside[g] + ')'; });
     var items = [], n = 0;
     vis.forEach(function(p){
-      if(p.group && inside[p.group] && (p.isRoof || pvFloorOf(p) > pvs.floor)) return; // сховано, як у грі
+      if(p.group && inside[p.group] != null && (p.isRoof || pvFloorOf(p) > inside[p.group])) return; // сховано, як у грі
       items.push(drawItem(p, n++));
     });
-    // Персонаж — звичайний СТОЯЧИЙ елемент: лінія сортування = Y ніг, поверх = поточний поверх.
-    // При повній рівності малюється після об'єктів (z дуже велике).
-    var actorGroup = null; for(var gk in inside){ if(inside[gk]){ actorGroup = gk; break; } } // всередині будинку персонаж належить його групі
-    items.push({ p:PV_ACTOR, cls:SortRules.CLS.STAND, group:actorGroup, floor:pvs.floor, y:pvs.y, z:1e9, n:n });
+    // Персонаж — звичайний СТОЯЧИЙ елемент свого рівня: лінія сортування = Y ніг. При повній рівності малюється після об'єктів.
+    items.push({ p:PV_ACTOR, cls:SortRules.CLS.STAND, level:pvs.level, li:1e9, y:pvs.y, n:n });
     SortRules.sortItems(items);
     var out = items.map(function(it){ return it.p; });
-    drawSortEnd();
-    // Що закриває персонажа: перші тайли ПІСЛЯ нього, що його перекривають (підлоги свого поверху й нижче не рахуємо).
+    // Що закриває персонажа: перші тайли ПІСЛЯ нього, що його перекривають (підлоги його рівня й нижче не рахуємо).
     var cover = [], seen = false;
     for(var j = 0; j < out.length && cover.length < 2; j++){
       if(out[j] === PV_ACTOR){ seen = true; continue; }
       if(!seen) continue;
       var q = out[j];
-      if(pvFloorOf(q) <= pvs.floor && pvIsGround(q)) continue;
+      if(drawClass(q) === SortRules.CLS.FLOOR && pvLevelOf(q) <= pvs.level) continue;
       if(!pvOverlapsActor(pvBBox(q))) continue;
       var tq = project.tiles[q.tileId];
-      cover.push((tq && tq.name ? tq.name : q.tileId) + ' (Z ' + (q.z || 0) + ', Y ' + Math.round(pvSy(q)) + ')');
+      cover.push((tq && tq.name ? tq.name : q.tileId) + ' (рівень ' + pvLevelOf(q) + ', Y ' + Math.round(pvSy(q)) + ')');
     }
-    pvs.info = 'Ноги: ' + Math.round(pvs.x) + ', ' + Math.round(pvs.y) + ' · поверх ' + pvs.floor
+    pvs.info = 'Ноги: ' + Math.round(pvs.x) + ', ' + Math.round(pvs.y) + ' · рівень ' + pvs.level
       + (pvs.inside.length ? ' · у будинку ' + pvs.inside.join(', ') : ' · поза будинком')
-      + '\n' + (cover.length ? 'Закриває: ' + cover.join('; ') : 'Нічого не закриває')
-      + (pvs.fallback ? '\nТег «Підлога» ще не поставлено: беру папки Ромби/Плита' : '');
-    pvTileGround = null;
+      + '\n' + (cover.length ? 'Закриває: ' + cover.join('; ') : 'Нічого не закриває');
+    drawSortEnd();
     var box = document.getElementById('pvInfoBox');
     if(box) box.textContent = pvs.info;
     return out;
@@ -155,14 +123,14 @@
     c.beginPath(); c.arc(ox, oy, 3, 0, Math.PI * 2); c.fill(); c.stroke();
     c.restore();
   }
-  // ---- «Перегляд»: колізії. Галочка «Колізії» — персонаж (еліпс ніг) не заходить у суцільні колізії свого поверху ----
+  // ---- «Перегляд»: колізії. Галочка «Колізії» — персонаж (еліпс ніг) не заходить у суцільні колізії свого рівня ----
   var PV_FOOT = [[0,0],[8,0],[-8,0],[0,4],[0,-4],[5.6,2.8],[-5.6,2.8],[5.6,-2.8],[-5.6,-2.8]];
   function pvColliders(){
-    var fl = pvs.floor, out = [];
-    project.collisions.forEach(function(s){ if((s.type || 'solid') !== 'solid') return; if((s.onFloor || 1) !== fl) return; out.push(s); });
+    var lv = pvs.level, out = [];
+    project.collisions.forEach(function(s){ if((s.type || 'solid') !== 'solid') return; if((s.level || 0) !== lv) return; out.push(s); });
     if(typeof twFrameCollWorld === 'function'){ // колізії поточного кадру анімованих обʼєктів (двері тощо)
       project.placements.forEach(function(p){
-        var tile = project.tiles[p.tileId]; if(!twTileHasFrameColl(tile) || p.isRoof || pvFloorOf(p) !== fl) return;
+        var tile = project.tiles[p.tileId]; if(!twTileHasFrameColl(tile) || p.isRoof || pvLevelOf(p) !== lv) return;
         var fi = getAnimFrameIndex(tile, p); if(!tile.frames[fi]) fi = 0;
         (tile.frames[fi].collisions || []).forEach(function(c){ var w = twFrameCollWorld(c, p, tile, fi); if(w && (w.type || 'solid') === 'solid') out.push(w); });
       });
@@ -179,27 +147,27 @@
     return false;
   }
   // Переміщення персонажа до (tx, ty): дрібними кроками; упирається в колізію й ковзає вздовж неї. Якщо вже стоїть усередині колізії — може вільно вийти.
-  // Переходи між поверхами (колізії типу floorTransition), працює разом із галочкою «Колізії»:
-  // поки персонаж у зоні СВОГО поверху (onFloor = його поверх, fromFloor = його поверх) — він лишається на ньому.
-  // Коли виходить із неї в зону-партнер (перехід у зворотний бік, toFloor = його поверх) — міняє поверх.
-  // Вийшов у нікуди — поверх не змінюється.
-  function pvZoneFrom(z){ return z.fromFloor ? z.fromFloor : (z.onFloor || 1); }
-  function pvRefreshFloorBtn(){ var fb = document.getElementById('pvFloorBtn'); if(fb) fb.textContent = 'Поверх ' + pvs.floor; }
+  // Переходи між рівнями (колізії типу floorTransition) — ПАРНІ зони, працюють разом із галочкою «Колізії».
+  // Зона має свій рівень (level) і рівень, куди веде (toLevel). Пара: зона «1 → 2» і впритик до неї зона «2 → 1».
+  // Поки персонаж у зоні СВОГО рівня — він лишається на ньому. Коли виходить із неї в парну зону
+  // (рівень зони = toLevel попередньої, а її toLevel = його поточний рівень) — міняє рівень. Вийшов у нікуди — рівень не змінюється.
+  function pvRefreshFloorBtn(){ var fb = document.getElementById('pvFloorBtn'); if(fb) fb.textContent = 'Рівень ' + pvs.level; }
   function pvUpdateFloorByZones(){
-    var zs = project.collisions.filter(function(z){ return z.type === 'floorTransition'; });
+    var zs = project.collisions.filter(function(z){ return z.type === 'floorTransition' && z.toLevel != null; });
     if(!zs.length){ pvs.zone = null; return; }
     function own(){
-      for(var i = 0; i < zs.length; i++){ var z = zs[i]; if((z.onFloor || 1) === pvs.floor && pvZoneFrom(z) === pvs.floor && pvShapeHas(z, pvs.x, pvs.y)) return z; }
+      for(var i = 0; i < zs.length; i++){ var z = zs[i]; if((z.level || 0) === pvs.level && pvShapeHas(z, pvs.x, pvs.y)) return z; }
       return null;
     }
     var o = own();
     if(o){ pvs.zone = o.id; return; }
     if(!pvs.zone) return;
+    var prev = zs.find(function(z){ return z.id === pvs.zone; });
     pvs.zone = null;                                   // щойно вийшов зі своєї зони
     for(var i = 0; i < zs.length; i++){
       var z = zs[i];
-      if(z.toFloor === pvs.floor && pvZoneFrom(z) !== pvs.floor && pvShapeHas(z, pvs.x, pvs.y)){
-        pvs.floor = pvZoneFrom(z); pvRefreshFloorBtn();
+      if(z.toLevel === pvs.level && (z.level || 0) !== pvs.level && (!prev || (z.level || 0) === prev.toLevel) && pvShapeHas(z, pvs.x, pvs.y)){
+        pvs.level = z.level || 0; pvRefreshFloorBtn();
         var o2 = own(); pvs.zone = o2 ? o2.id : null;
         return;
       }
@@ -236,7 +204,7 @@
     if(btn) btn.classList.toggle('active', on);
     if(fb) fb.style.display = on ? '' : 'none';
     if(on){
-      pvs.fallback = !pvAnyFloorTag();
+      var al = getLayer(project.activeLayerId); pvs.level = SortRules.layerLevel(al); pvRefreshFloorBtn();
       pvs.savedTool = tool; tool = 'pan'; selected = null;
       var r = wrap.getBoundingClientRect(), c = screenToWorld(r.width / 2, r.height / 2);
       pvs.x = Math.round(c.x); pvs.y = Math.round(c.y + 20);
@@ -264,7 +232,7 @@
   }
   function pvLocal(e){ var r = wrap.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
   function pvHitActor(sx, sy){
-    var ly = pvs.y - pvLiftY(), f = worldToScreen(pvs.x, ly), c = worldToScreen(pvs.x, ly - 28);
+    var ly = pvs.y, f = worldToScreen(pvs.x, ly), c = worldToScreen(pvs.x, ly - 28);
     return Math.hypot(sx - f.x, sy - f.y) < 40 || Math.hypot(sx - c.x, sy - c.y) < 40;
   }
   function pvEnd(e){

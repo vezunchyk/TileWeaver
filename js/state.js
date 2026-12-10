@@ -14,7 +14,7 @@ var areaSelect, autotileEditingId, autotileEditingSlots, autotileEditorModal, au
 var autotileGroupsList, autotileListModal, autotilePickerTarget, autotileTilePickerGrid;
 var autotileTilePickerModal, canvas, clipboard, cloneAnchor, cloneBlockH, cloneBlockW, cloneCount, cloneDir;
 var toolArea, areaMode, areaDraft, areaSelId, areaDrag, showAreas, areaIdCounter;
-var cloneLineBar, cloneMode, colIdCounter, colMulti, colSelectMode, collisionFloor, collisionMode;
+var cloneLineBar, cloneMode, colIdCounter, colMulti, colSelectMode, collisionLevel, collisionMode;
 var collisionType, ctx, currentStamp, dbRows, dragOrigin, dragOrigins, dragPts0, dragRectH, dragRectW;
 var dragTarget, draggingPanelPos, drawingShape, edgeAnchorCenterDot, edgeAnchorDot, edgeAnchorDragging;
 var edgeAnchorPoly, edgeAnchorStatus, edgeAnchorSvg, edgeAnchorUIVerts, extraHandleIds, fmCanvasWrap;
@@ -103,10 +103,10 @@ var twBooted = false; // стає true в кінці js/init/27-core.js; до т
   houseView = { enabled:false, group:null, activeFloor:0 };
   // Режим «Перегляд»: персонаж з pivot у ногах; порядок малювання — ТОЙ САМИЙ, що в грі (див. README гри).
   PV_ACTOR = { pvActor:true };
-  pvs = { on:false, x:0, y:0, floor:1, savedTool:null, fallback:false, inside:[], info:'' };
+  pvs = { on:false, x:0, y:0, level:0, savedTool:null, inside:[], info:'' };
   pvTileGround = null;
   collisionMode = 'texture';
-  collisionType = 'solid'; collisionFloor = 1, colSelectMode = false, colMulti = {}; // solid | trigger | floorTransition — ЩО за колізія, окремо від того, ЯКОЮ ФОРМОЮ її малюють (collisionMode)
+  collisionType = 'solid'; collisionLevel = null, colSelectMode = false, colMulti = {}; // solid | trigger | floorTransition — ЩО за колізія, окремо від того, ЯКОЮ ФОРМОЮ її малюють (collisionMode)
   cloneMode = 'line';
   cloneDir = null; // {dc,dr}
   cloneAnchor = null; // world point

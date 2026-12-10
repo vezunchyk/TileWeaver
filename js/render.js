@@ -102,7 +102,7 @@
     function idxBox(p, o){
       var d = tileData(p.tileId); if(d === null) return false;
       var w = d.iw * p.scaleX, h = d.ih * p.scaleY;
-      var x0 = p.x + d.gax - w*d.pvx, y0 = p.y + d.gay - h*d.pvy - floorLift(p), x1 = x0 + w, y1 = y0 + h;
+      var x0 = p.x + d.gax - w*d.pvx, y0 = p.y + d.gay - h*d.pvy , x1 = x0 + w, y1 = y0 + h;
       if(d.extra > 0){ x0 -= d.extra; x1 += d.extra; }
       o[0] = x0; o[1] = y0; o[2] = x1; o[3] = y1; return true;
     }
@@ -135,7 +135,7 @@
         // Кадри з tile.frames можуть бути ширші за "офіційний" (перший) кадр — розширюємо межу
         // відсікання, інакше відчинені двері біля краю екрана могли б різко зникати/зʼявлятись.
         var vw = vd.iw * vp.scaleX, vh = vd.ih * vp.scaleY;
-        var vx0 = vp.x + vd.gax - vw*vd.pvx, vy0 = vp.y + vd.gay - vh*vd.pvy - floorLift(vp);
+        var vx0 = vp.x + vd.gax - vw*vd.pvx, vy0 = vp.y + vd.gay - vh*vd.pvy;
         var vx1 = vx0 + vw, vy1 = vy0 + vh;
         if(vd.extra > 0){ vx0 -= vd.extra; vx1 += vd.extra; }
         if(list){ // сторожа: якщо межі розійшлись з індексом — індекс застарів, цей кадр рахуємо без нього
@@ -157,7 +157,7 @@
     if(pvs.on){ drawList = pvBuildOrder(sorted); } else { drawList = sortPlacements(sorted); }
     if(project.gridOver === false) drawGrid(); // під текстурами
     drawList.forEach(function(p){
-      if(p === PV_ACTOR){ pvDrawActor(offCtx, pvs.x - worldX0, pvs.y - pvLiftY() - worldY0); return; }
+      if(p === PV_ACTOR){ pvDrawActor(offCtx, pvs.x - worldX0, pvs.y - worldY0); return; }
       var td = tileData(p.tileId);
       if(td === null) return;
       var tile = td.tile;
@@ -182,7 +182,7 @@
         frameW = td.anim ? tile.img.naturalWidth / tile.animFrames : tile.img.naturalWidth;
         sx = td.anim ? (frameIdx * frameW) : 0;
         bw = td.iw * p.scaleX; bh = td.ih * p.scaleY;
-        bx0 = p.x + td.gax - bw*td.pvx; by0 = p.y + td.gay - bh*td.pvy - floorLift(p);
+        bx0 = p.x + td.gax - bw*td.pvx; by0 = p.y + td.gay - bh*td.pvy;
         pvx = td.pvx; pvy = td.pvy;
       }
       var bx = Math.round(bx0) - worldX0, by = Math.round(by0) - worldY0;
@@ -323,8 +323,7 @@
     if(showCollisions){
       project.collisions.forEach(function(s){
         var isSel = (selected && selected.type==='collision' && selected.id===s.id) || !!colMulti[s.id];
-        w2sLift = collLift(s); // колізія поверху N малюється піднятою, як тайли цього поверху
-        ctx.globalAlpha = (tool==='collision' && (s.onFloor||1)!==collisionFloor) ? 0.35 : 1;
+        ctx.globalAlpha = (tool==='collision' && (s.level||0)!==curCollLevel()) ? 0.35 : 1;
         // Колір за типом: звичайна колізія — червоний (як і раніше), тригер — синій,
         // перехід між поверхами — фіолетовий. Виділення завжди перебиває кольором амбер.
         var baseFill = 'rgba(122,46,46,0.35)', baseStroke = '#c94a2a';
@@ -355,8 +354,8 @@
           ctx.fillRect(s0.x, s0.y, w, h); ctx.strokeRect(s0.x, s0.y, w, h);
         }
         ctx.setLineDash([]);
-        if((s.onFloor||1)>1){ var lb=collisionBBox(s), lp=worldToScreen((lb.x0+lb.x1)/2,(lb.y0+lb.y1)/2); ctx.fillStyle='#fff'; ctx.font='bold 15px sans-serif'; ctx.fillText(String(s.onFloor),lp.x-4,lp.y+5); }
-        ctx.globalAlpha = 1; w2sLift = 0;
+        if(s.level){ var lb=collisionBBox(s), lp=worldToScreen((lb.x0+lb.x1)/2,(lb.y0+lb.y1)/2); ctx.fillStyle='#fff'; ctx.font='bold 15px sans-serif'; ctx.fillText('Р'+s.level,lp.x-8,lp.y+5); }
+        ctx.globalAlpha = 1;
       });
       drawFrameCollisionsOverlay(ctx); // колізії кадрів анімації з тайлів (бірюзові) — див. js/ui/frame-collision.js
       // Точки спавну — прив'язані до того самого перемикача видимості, що й колізії
@@ -376,7 +375,6 @@
       });
     }
 
-    w2sLift = placeLift(); // попередній перегляд малювання лежить на площині активного поверху
     if(drawingShape){
       ctx.fillStyle = 'rgba(74,122,58,0.3)'; ctx.strokeStyle = '#4a7a3a'; ctx.lineWidth = 2;
       if(drawingShape.shape==='circle'){
@@ -407,7 +405,6 @@
       ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(ca.x, ca.y, 6, 0, Math.PI*2); ctx.stroke();
     }
-    w2sLift = 0;
         if (mode === 'drawArea' && areaSelect) {
         ctx.fillStyle = 'rgba(201, 162, 39, 0.2)';
         ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 1;

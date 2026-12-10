@@ -5,9 +5,9 @@
   // ---- «Перегляд»: кнопки і жести ----
   document.getElementById('previewToggle').addEventListener('click', function(){ pvSetOn(!pvs.on); });
   document.getElementById('pvFloorBtn').addEventListener('click', function(){
-    var mx = pvMaxFloor();
-    pvs.floor = (pvs.floor >= mx) ? 1 : pvs.floor + 1; pvs.zone = null;
-    this.textContent = 'Поверх ' + pvs.floor;
+    var lv = pvLevels(), i = lv.indexOf(pvs.level);
+    pvs.level = lv.length ? lv[(i + 1) % lv.length] : 0; pvs.zone = null;
+    pvRefreshFloorBtn();
     render();
   });
   pvs.collide = false;

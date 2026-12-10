@@ -224,10 +224,7 @@
           {key:'eye', dataAct:'panelEye', icon:'👁', title:'Показати/сховати панель'}, animItem(),
           copyItem(),
           {key:'move', dataAct:'multi-move', icon:'🖐', title:t('multiMoveBtn')},
-          {key:'layer', dataAct:'multi-zEdit', icon:fmtZForBtn(minZms), style:'font-size:13px;', title:'Порядок '+minZms+' — тап, щоб ввести число'},
-          {key:'zUp', dataAct:'multi-zUp', icon:'▲', title:'Підняти всю групу на 1'},
-          {key:'zDown', dataAct:'multi-zDown', icon:'▼', title:'Опустити всю групу на 1'},
-        ];
+        ]; // кнопки z (🔢 ▲ ▼) сховано: порядок тепер = рівень шару -> тег -> y; поле z лишається в даних (див. js/sort.js)
         if(selected.houseGroup){
           itemsM.push({key:'houseSettings', dataAct:'house-settings', icon:'🏠', title:'Налаштування будинку «'+selected.houseGroup+'»: поверх, дах, тінь…', style:'background:var(--rust); color:#fff;'});
         } else {
@@ -264,9 +261,6 @@
       } else {
         var itemsP = [
           {key:'eye', dataAct:'panelEye', icon:'👁', title:'Показати/сховати панель'}, animItem(),
-          {key:'layer', dataAct:'layer', icon:fmtZForBtn(p.z), style:'font-size:13px;', title:'Порядок '+p.z+' — тап, щоб ввести число'},
-          {key:'zUp', dataAct:'zUp', icon:'▲', title:'Підняти на 1 (вище по шару)'},
-          {key:'zDown', dataAct:'zDown', icon:'▼', title:'Опустити на 1'},
         ];
         itemsP.splice(1, 0, copyItem());
         var ftile = project.tiles[p.tileId];
@@ -325,16 +319,16 @@
         // пустушкою. Кнопка типу циклічно перемикає solid→trigger→floorTransition і одразу
         // питає group/floor полями через promptCollisionMeta().
         var typeIcon = s.type==='trigger' ? '🚪' : (s.type==='floorTransition' ? '🪜' : '⛊');
-        var typeTitle = s.type==='trigger' ? 'Тип: Тригер (тап — змінити)' : (s.type==='floorTransition' ? 'Тип: Перехід між поверхами (тап — змінити)' : 'Тип: Звичайна колізія (тап — змінити)');
+        var typeTitle = s.type==='trigger' ? 'Тип: Тригер (тап — змінити)' : (s.type==='floorTransition' ? 'Тип: Перехід між рівнями (тап — змінити)' : 'Тип: Звичайна колізія (тап — змінити)');
         selPanel.innerHTML = renderIconGrid([
           {key:'eye', dataAct:'panelEye', icon:'👁', title:'Показати/сховати панель'}, animItem(),
           {key:'ctype', dataAct:'ctype', icon:typeIcon, title:typeTitle},
-          {key:'cfloor', dataAct:'cfloor', icon:'Пов.'+(s.onFloor||1), title:'Поверх колізії (тап — змінити)'},
+          {key:'cfloor', dataAct:'cfloor', icon:'Рів.'+(s.level||0), title:'Рівень колізії (тап — змінити)'},
           {key:'dup', dataAct:'cdup', icon:t('dupBtn'), title:'Дублювати'},
           {key:'lock', dataAct:'clock', icon:'🔓', title:'Заблокувати'},
           {key:'del', dataAct:'del', icon:'🗑', title:'Видалити', cls:'del'}
         ]);
-        if(s.shape==='poly') hideHandles(); else updateHandles(collisionBBoxDrawn(s));
+        if(s.shape==='poly') hideHandles(); else updateHandles(collisionBBox(s));
       }
     }
     // Сховано (тап по оку) — показуємо ЛИШЕ саме око, щоб можна було тапнути й повернути панель.

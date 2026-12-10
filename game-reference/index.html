@@ -19,7 +19,7 @@
 /* Еталонний рендерер: показує, як гра використовує GameCore. Нічого «від себе» в правилах тут нема —
    лише завантаження картинок, камера, ввід і цикл. Копіюй як приклад інтеграції. */
 var cv = document.getElementById('c'), ctx = cv.getContext('2d'), info = document.getElementById('info');
-var W = null, imgs = {}, layerVisible = {}, actor = { x:0, y:0, floor:1, zone:null }, target = null, cam = { x:0, y:0, zoom:2 };
+var W = null, imgs = {}, layerVisible = {}, actor = { x:0, y:0, level:0, zone:null }, target = null, cam = { x:0, y:0, zoom:2 };
 var keys = {}, lastT = 0, SPEED = 90; // px/с у координатах клітинки
 function resize(){ cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio; }
 addEventListener('resize', resize); resize();
@@ -84,7 +84,7 @@ function draw(){
     } else ctx.drawImage(im, d.sx, d.sy, d.sw, d.sh, d.bx, d.by, d.bw, d.bh);
   });
   if(document.getElementById('dbg').checked) drawCollisions();
-  info.textContent = 'ноги ' + actor.x + ', ' + actor.y + ' · поверх ' + actor.floor + ' · тайлів у кадрі ' + vis.length + '\nстрілки/WASD або тап — рух';
+  info.textContent = 'ноги ' + actor.x + ', ' + actor.y + ' · рівень ' + actor.level + ' · тайлів у кадрі ' + vis.length + '\nстрілки/WASD або тап — рух';
 }
 function drawActor(){
   var y = GameCore.actorScreenY(W, actor);
@@ -93,8 +93,8 @@ function drawActor(){
 }
 function drawCollisions(){
   ctx.lineWidth = 1; ctx.strokeStyle = '#ff4a3a'; ctx.fillStyle = 'rgba(255,60,40,.25)';
-  GameCore.colliders(W, actor.floor).forEach(function(s){
-    var lift = GameCore.liftY(actor.floor, W.floorH);            // колізії лежать на землі; малюємо піднятими на поверх
+  GameCore.colliders(W, actor.level).forEach(function(s){
+    var lift = 0;                                              // висот поверхів немає: колізії малюємо там, де вони лежать
     ctx.beginPath();
     if(s.shape === 'circle') ctx.arc(s.x, s.y - lift, s.r, 0, 7);
     else if(s.shape === 'poly'){ s.pts.forEach(function(q,i){ i ? ctx.lineTo(q.x, q.y - lift) : ctx.moveTo(q.x, q.y - lift); }); ctx.closePath(); }
@@ -105,7 +105,7 @@ function drawCollisions(){
 cv.addEventListener('pointerdown', function(e){
   if(!W) return; var z = cam.zoom * devicePixelRatio, vw = cv.width / z, vh = cv.height / z;
   var wx = cam.x - vw/2 + e.clientX * devicePixelRatio / z, wy = cam.y - vh/2 + e.clientY * devicePixelRatio / z;
-  target = { x: Math.round(wx), y: Math.round(wy + GameCore.liftY(actor.floor, W.floorH)) }; // екран -> координати клітинки
+  target = { x: Math.round(wx), y: Math.round(wy) }; // екран -> координати карти (висот поверхів немає)
 });
 addEventListener('keydown', function(e){ keys[e.key] = true; }); addEventListener('keyup', function(e){ keys[e.key] = false; });
 </script></body></html>
