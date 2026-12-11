@@ -124,7 +124,7 @@
     fmPivotDetach();
     // Прив'язка тайла (сортування, рамка, маркер) = прив'язка ПЕРШОГО кадру, як і його «офіційний» розмір; інші кадри мають власні
     var f0a = frameMarkList[0];
-    if(f0a && f0a.anchorMode){ pendingAnchorMode = f0a.anchorMode; pendingEdgeT = f0a.edgeAnchorT || 0; pendingAncX = 0; pendingAncY = 0; updateEdgeAnchorDotPos(); }
+    if(f0a && f0a.anchorMode){ pendingAnchorMode = f0a.anchorMode; pendingEdgeT = f0a.edgeAnchorT || 0; updateEdgeAnchorDotPos(); }
     frameMarkModal.style.display = 'none';
     updateFrameMarkSummary();
   });

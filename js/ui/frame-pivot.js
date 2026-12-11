@@ -25,6 +25,7 @@
       pane.appendChild(el);
     });
     document.getElementById('singlePivotSection').style.display = 'block'; // у модалці він схований для кадрів різної ширини
+    document.getElementById('edgeAnchorSection').style.display = '';       // ромб прив'язки потрібен у редакторі кадрів (для вибраного кадру)
     fmPivotAttached = true;
   }
   function fmPivotDetach(){

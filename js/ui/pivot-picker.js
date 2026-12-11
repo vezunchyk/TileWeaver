@@ -379,6 +379,7 @@
     // (виставляється в екрані розмітки), тож загальний піпер точки прив'язки на весь тайл
     // втрачає сенс — ховаємо його повністю, а не тільки одне поле.
     document.getElementById('singlePivotSection').style.display = on ? 'none' : 'block';
+    document.getElementById('edgeAnchorSection').style.display = on ? 'none' : ''; // у тайла з кадрами прив'язка до ромба — у кожного кадру своя (редактор кадрів → Pivot)
     if(!on) pendingVariableFrames = null;
   }
   function updateFrameMarkSummary(){
