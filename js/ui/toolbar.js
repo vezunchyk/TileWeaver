@@ -49,6 +49,15 @@
       var bpl=document.createElement('button'); bpl.textContent='＋'; bpl.title='Інший рівень (число)'; bpl.addEventListener('click',function(){ var v=parseInt(prompt('Рівень нових колізій (число, може бути від\'ємним):', curCollLevel())); if(isNaN(v)) return; collisionLevel=v; buildModeBar(); render(); }); modeBar.appendChild(bpl);
       var bs=document.createElement('button'); bs.textContent='▭ Виділити'; bs.className=colSelectMode?'active':''; bs.addEventListener('click',function(){ colSelectMode=!colSelectMode; if(!colSelectMode) colMulti={}; buildModeBar(); render(); }); modeBar.appendChild(bs);
       if(colSelectMode){ [['🗑 Видалити ('+Object.keys(colMulti).length+')','del'],['→ Рів.…','fN'],['🏠 Група…','grp'],['Усі','all'],['✕','clr']].forEach(function(m){ var b=document.createElement('button'); b.textContent=m[0]; b.addEventListener('click',function(){ colMultiAct(m[1]); }); modeBar.appendChild(b); }); }
+      // Панель довга й гортається вбік — кнопки масового виділення (🗑, Рів., 🏠 Група…) раніше ховались справа за екраном.
+      // Поки режим «Виділити» увімкнено, переносимо його кнопки на початок панелі, щоб їх було одразу видно.
+      if(colSelectMode){
+        var selNodes = []; for(var n = bs; n; n = n.nextSibling) selNodes.push(n);
+        var selSep = document.createElement('span'); selSep.style.cssText = 'align-self:center;opacity:.4;padding:0 2px;'; selSep.textContent = '│';
+        selNodes.push(selSep);
+        for(var qi = selNodes.length - 1; qi >= 0; qi--) modeBar.insertBefore(selNodes[qi], modeBar.firstChild);
+        modeBar.scrollLeft = 0;
+      }
     } else if(tool==='clone'){
       modeBar.style.display='flex';
       [['line','cloneLine'],['fillrect','cloneFillRect'],['filldiamond','cloneFillDiamond'],['stamp','cloneStamp'],['scatter','cloneScatter'],['block','']].forEach(function(m){
