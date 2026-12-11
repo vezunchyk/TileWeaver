@@ -324,6 +324,7 @@
           {key:'eye', dataAct:'panelEye', icon:'👁', title:'Показати/сховати панель'}, animItem(),
           {key:'ctype', dataAct:'ctype', icon:typeIcon, title:typeTitle},
           {key:'cfloor', dataAct:'cfloor', icon:'Рів.'+(s.level||0), title:'Рівень колізії (тап — змінити)'},
+          {key:'group', dataAct:'cgroup', icon:(s.group ? '🏠✓' : '🏠'), title:(s.group ? 'Група: «'+s.group+'» (тап — змінити). Їде разом із будинком з такою ж назвою' : 'Призначити групу (назва будинку — тоді колізія їде разом із ним)')},
           {key:'dup', dataAct:'cdup', icon:t('dupBtn'), title:'Дублювати'},
           {key:'lock', dataAct:'clock', icon:'🔓', title:'Заблокувати'},
           {key:'del', dataAct:'del', icon:'🗑', title:'Видалити', cls:'del'}

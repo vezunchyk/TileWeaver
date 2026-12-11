@@ -50,6 +50,7 @@
                  if(p && p.locked) return null;
                  return p ? { id: id, x: p.x, y: p.y } : null;
              }).filter(function(x){ return x; });
+             dragShapeOrigins = groupShapeOrigins(selected.houseGroup);
              pushUndo(); return;
          }
       }
@@ -365,6 +366,7 @@
             var p = placementById(orig.id);
             if (p) { p.x = px(orig.x + snapDx); p.y = px(orig.y + snapDy); }
         });
+        if (dragShapeOrigins) dragShapeOrigins.forEach(function(it){ shapeShiftFrom(it.s, it.o, snapDx, snapDy); });
         scheduleRender(); return;
     }
     

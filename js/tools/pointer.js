@@ -260,6 +260,7 @@
           areaSelect = null; render();
       }
       else if (mode === 'multiDragMove') {
+          dragShapeOrigins = null;
           saveActiveProject();
       }
       mode=null; startPt=null; moved=false; dragTarget=null; dragOrigin=null; startWorldPt=null;

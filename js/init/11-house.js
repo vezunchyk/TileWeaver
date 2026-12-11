@@ -38,6 +38,8 @@
       if(nn === null || nn === '') return;
       pushUndo();
       project.placements.forEach(function(o){ if(o.group === g) o.group = nn; });
+      project.collisions.forEach(function(c){ if(c.group === g) c.group = nn; });
+      (project.areas || []).forEach(function(a){ if(a.group === g) a.group = nn; });
       if(selected && selected.type === 'multi') selected.houseGroup = nn;
       houseDone();
     } else if(a === 'ungroup'){

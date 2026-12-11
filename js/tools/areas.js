@@ -63,6 +63,14 @@
     nm = String(nm).trim(); if(!nm || nm === a.name) return;
     pushUndo(); a.name = nm; saveActiveProject(); buildModeBar(); render();
   }
+  function areaSetGroup(id){
+    var a = areaById(id || areaSelId); if(!a){ toast(t('areaNoSel')); return; }
+    var gn = prompt(t('promptGroupNameEmpty'), a.group || '');
+    if(gn === null) return;
+    gn = String(gn).trim();
+    pushUndo(); if(gn === '') delete a.group; else a.group = gn;
+    saveActiveProject(); buildModeBar(); render();
+  }
   function areaDelete(id){
     var a = areaById(id || areaSelId); if(!a){ toast(t('areaNoSel')); return; }
     if(!confirm(t('areaConfirmDel').replace('{n}', a.name))) return;
@@ -224,10 +232,11 @@
     var sep = document.createElement('span'); sep.style.cssText = 'align-self:center;opacity:.4;padding:0 2px;'; sep.textContent = '│'; modeBar.appendChild(sep);
     var sel = areaById(areaSelId);
     var lbl = document.createElement('span'); lbl.style.cssText = 'align-self:center;font-size:11px;padding:0 4px;white-space:nowrap;opacity:.85;';
-    lbl.textContent = sel ? ('📍 ' + sel.name) : t('areaHint');
+    lbl.textContent = sel ? ('📍 ' + sel.name + (sel.group ? ' · 🏠 ' + sel.group : '')) : t('areaHint');
     modeBar.appendChild(lbl);
     if(sel){
       var rn = document.createElement('button'); rn.textContent = '✏ ' + t('areaRename'); rn.addEventListener('click', function(){ areaRename(); }); modeBar.appendChild(rn);
+      var gb = document.createElement('button'); gb.textContent = '🏠 ' + (sel.group ? '✓' : ''); gb.title = 'Група (назва будинку)'; gb.addEventListener('click', function(){ areaSetGroup(); }); modeBar.appendChild(gb);
       var dl = document.createElement('button'); dl.textContent = '🗑 ' + t('areaDelete'); dl.addEventListener('click', function(){ areaDelete(); }); modeBar.appendChild(dl);
     }
   }

@@ -13,6 +13,7 @@ var activeTileId, addTileBtn, alphaCache, animPlay, animStartTime, animTapTarget
 var areaSelect, autotileEditingId, autotileEditingSlots, autotileEditorModal, autotileGrid3x3;
 var autotileGroupsList, autotileListModal, autotilePickerTarget, autotileTilePickerGrid;
 var autotileTilePickerModal, canvas, clipboard, cloneAnchor, cloneBlockH, cloneBlockW, cloneCount, cloneDir;
+var dragShapeOrigins; // колізії/області групи, що їдуть разом із тайлами при перетягуванні всієї групи (js/tools/collision.js: groupShapeOrigins)
 var toolArea, areaMode, areaDraft, areaSelId, areaDrag, showAreas, areaIdCounter;
 var cloneLineBar, cloneMode, colIdCounter, colMulti, colSelectMode, collisionLevel, collisionMode;
 var collisionType, ctx, currentStamp, dbRows, dragOrigin, dragOrigins, dragPts0, dragRectH, dragRectW;

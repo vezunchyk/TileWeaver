@@ -238,6 +238,28 @@
     return best;
   }
 
+  // ===== Групи: колізії й області з тим самим `group`, що й тайли-будинок, їдуть разом із ним.
+  // Знімок геометрії фігури (колізії або області) і зсув від знімка на (dx,dy) — формат ТОЙ САМИЙ, що в колізій/областей
+  // (rect x0,y0,x1,y1 | circle x,y,r | poly pts), форма й розмір не змінюються, лише положення.
+  function shapeSnapshot(s){
+    if(s.shape==='circle') return { x:s.x, y:s.y };
+    if(s.shape==='poly') return { pts:s.pts.map(function(q){ return { x:q.x, y:q.y }; }) };
+    return { x0:s.x0, y0:s.y0, x1:s.x1, y1:s.y1 };
+  }
+  function shapeShiftFrom(s, o, dx, dy){
+    if(s.shape==='circle'){ s.x = px(o.x + dx); s.y = px(o.y + dy); }
+    else if(s.shape==='poly'){ s.pts = o.pts.map(function(q){ return { x:px(q.x + dx), y:px(q.y + dy) }; }); }
+    else { s.x0 = px(o.x0 + dx); s.y0 = px(o.y0 + dy); s.x1 = px(o.x1 + dx); s.y1 = px(o.y1 + dy); }
+  }
+  // Усі колізії/області групи g (заблоковані колізії лишаються на місці, як і заблоковані тайли)
+  function groupShapeOrigins(g){
+    var out = [];
+    if(!g) return out;
+    project.collisions.forEach(function(c){ if(c.group === g && !c.locked) out.push({ s:c, o:shapeSnapshot(c) }); });
+    (project.areas || []).forEach(function(a){ if(a.group === g) out.push({ s:a, o:shapeSnapshot(a) }); });
+    return out;
+  }
+
   function hitTestCollision(wx, wy){
     var best = null;
     for(var i=0;i<project.collisions.length;i++){

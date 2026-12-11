@@ -564,6 +564,15 @@
       var sc = project.collisions.find(function(cc){return cc.id===selected.id;});
       if(!sc) return;
       if(act==='cfloor'){ var nfl=parseInt(prompt('Рівень колізії (число, може бути від\'ємним):', sc.level||0)); if(isNaN(nfl)) return; pushUndo(); sc.level=nfl; render(); saveActiveProject(); return; }
+      if(act==='cgroup'){
+        var gn = prompt(t('promptGroupNameEmpty'), sc.group || '');
+        if(gn === null) return;
+        gn = String(gn).trim();
+        pushUndo();
+        if(gn === '') delete sc.group; else sc.group = gn;
+        render(); saveActiveProject(); updateSelPanel();
+        return;
+      }
       if(act==='cunlock'){
         if(!confirm(t('confirmUnlockThisCollision'))) return;
         pushUndo();
@@ -583,7 +592,7 @@
         var order = ['solid','trigger','floorTransition'];
         var idx = order.indexOf(sc.type||'solid');
         sc.type = order[(idx+1)%order.length];
-        if(sc.type==='solid'){ delete sc.group; delete sc.floor; delete sc.toLevel; }
+        if(sc.type==='solid'){ delete sc.floor; delete sc.toLevel; } // group лишається: тепер це ще й група руху разом із будинком
         else promptCollisionMeta(sc);
         render(); saveActiveProject(); toast(t('toastSpawnTypeIs').replace('{name}', sc.type));
         return;
