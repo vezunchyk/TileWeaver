@@ -63,16 +63,19 @@
     return { x: 0.5, y: 0.5 };
   }
   // Точка прив'язки тайла відносно x,y розміщення = точка на ромбі (edgeAnchorT / gridAnchor) + (ancDx, ancDy)
-  function baseAnchor(W, tile){
+  function baseAnchor(W, tile, frame){
     if(!tile) return { x:0, y:0 };
+    if(frame && frame.anchorMode) return (frame.anchorMode === 'edge' && typeof frame.edgeAnchorT === 'number') ? pointOnDiamond(W, frame.edgeAnchorT) : { x:0, y:0 };
     if(typeof tile.edgeAnchorT === 'number') return pointOnDiamond(W, tile.edgeAnchorT);
     var a = tile.gridAnchor;
     if(!a || a === 'center') return { x:0, y:0 };
     var v = diamondVertices(W), i = { top:0, right:1, bottom:2, left:3 }[a];
     return i == null ? { x:0, y:0 } : { x: Math.round(v[i].x), y: Math.round(v[i].y) };
   }
-  function anchor(W, tile){
-    var o = baseAnchor(W, tile);
+  // frame — кадр із tile.frames зі своєю прив'язкою (anchorMode/edgeAnchorT); без аргументу для тайла з кадрами береться перший
+  function anchor(W, tile, frame){
+    if(frame === undefined && hasVariableFrames(tile)) frame = tile.frames[0];
+    var o = baseAnchor(W, tile, frame);
     if(tile && (tile.ancDx || tile.ancDy)) return { x: o.x + (tile.ancDx || 0), y: o.y + (tile.ancDy || 0) };
     return o;
   }
@@ -102,7 +105,7 @@
       if(tile && tile.animFrames > 1) iw = iw / tile.animFrames;
       pv = tilePivot(tile);
     }
-    var w = iw * p.scaleX, h = ih * p.scaleY, ga = anchor(W, tile);
+    var w = iw * p.scaleX, h = ih * p.scaleY, ga = hasVariableFrames(tile) ? anchor(W, tile, frameAt(tile, frameIdx || 0)) : anchor(W, tile);
     var ax = p.x + ga.x, ay = p.y + ga.y;
     var x0 = ax - w * pv.x, y0 = ay - h * pv.y;
     return { x0:x0, y0:y0, x1:x0+w, y1:y0+h, w:w, h:h, pv:pv };
@@ -201,7 +204,7 @@
     var fr = tile.frames[fi], sz = W.size[p.tileId], ih = sz && sz.h;
     if(!fr || !ih) return null;
     var ox = fr.x + fr.w * fr.pivotX, oy = ih * fr.pivotY;
-    var ga = anchor(W, tile), ax = p.x + ga.x, ay = p.y + ga.y;
+    var ga = anchor(W, tile, fr), ax = p.x + ga.x, ay = p.y + ga.y;
     var sxS = p.scaleX || 1, syS = p.scaleY || 1, skew = p.skewX || 0, fx = p.flipX ? -1 : 1, fy = p.flipY ? -1 : 1;
     var rot = (p.rotation || 0) * Math.PI / 180, cs = Math.cos(rot), sn = Math.sin(rot);
     function T(x, y){

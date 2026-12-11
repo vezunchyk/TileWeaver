@@ -16,7 +16,7 @@
     var fr = tile.frames[fi], ih = tile.img && tile.img.naturalHeight;
     if(!fr || !ih) return null;
     var ox = fr.x + fr.w*fr.pivotX, oy = ih*fr.pivotY; // піксель текстури, що стоїть у точці прив'язки
-    var ga = gridAnchorOffset(tile), ax = p.x + ga.x, ay = p.y + ga.y;
+    var ga = gridAnchorOffset(tile, fr), ax = p.x + ga.x, ay = p.y + ga.y; // прив'язка цього кадру
     var sxS = p.scaleX || 1, syS = p.scaleY || 1, skew = p.skewX || 0;
     var fx = p.flipX ? -1 : 1, fy = p.flipY ? -1 : 1;
     var rot = (p.rotation || 0) * Math.PI / 180, cs = Math.cos(rot), sn = Math.sin(rot);
@@ -124,7 +124,12 @@
   // ===== Редактор кадрів: режим «Колізія» =====
   function fmCollList(){ var f = frameMarkList[fmSel]; if(!f.collisions) f.collisions = []; return f.collisions; }
   function fmCollCopyList(list){ return JSON.parse(JSON.stringify(list || [])); }
-  function fmCollAnchor(){ return (pendingAnchorMode === 'edge') ? pointOnDiamond(pendingEdgeT) : { x:0, y:0 }; }
+  // Прив'язка до ромба ВИБРАНОГО кадру (у кожного кадру своя; кадр без власної бере прив'язку тайла з модалки)
+  function fmFrameAnchor(f){
+    if(f && f.anchorMode) return (f.anchorMode === 'edge') ? pointOnDiamond(f.edgeAnchorT || 0) : { x:0, y:0 };
+    return (pendingAnchorMode === 'edge') ? pointOnDiamond(pendingEdgeT) : { x:0, y:0 };
+  }
+  function fmCollAnchor(){ return fmFrameAnchor(frameMarkList[fmSel]); }
   // Піксель текстури кадру, що стоїть у точці прив'язки (його pivot) — від нього колізія «їде» разом з малюнком
   function fmCollOrigin(f){ return { x:f.x + f.w*f.pivotX, y:frameMarkTile.img.naturalHeight*f.pivotY }; }
   function fmCollLocal(sp){

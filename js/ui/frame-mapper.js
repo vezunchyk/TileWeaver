@@ -5,10 +5,10 @@
     frameMarkTile = tile;
     twFrameCollMigrate({ img:tile.img, frames:existing && existing.length ? existing : [] }); // старі колізії (від точки на землі) → у піксели текстури
     frameMarkList = (existing && existing.length)
-      ? existing.map(function(f){ return {x:f.x, w:f.w, pivotX:f.pivotX, pivotY:f.pivotY, collisions:fmCollCopyList(f.collisions), collTex:1}; })
-      : [{ x:0, w:tile.img.naturalWidth, pivotX:0.5, pivotY:1, collisions:[], collTex:1 }];
+      ? existing.map(function(f){ return {x:f.x, w:f.w, pivotX:f.pivotX, pivotY:f.pivotY, anchorMode:f.anchorMode || pendingAnchorMode, edgeAnchorT:(f.anchorMode ? f.edgeAnchorT : pendingEdgeT) || 0, collisions:fmCollCopyList(f.collisions), collTex:1}; })
+      : [{ x:0, w:tile.img.naturalWidth, pivotX:0.5, pivotY:1, anchorMode:pendingAnchorMode, edgeAnchorT:pendingEdgeT || 0, collisions:[], collTex:1 }];
     fmSel = frameMarkList.length - 1;
-    fmPivotSaved = { x:pendingPivotX, y:pendingPivotY }; // pivot тайла в модалці — повернемо при закритті
+    fmPivotSaved = { x:pendingPivotX, y:pendingPivotY, am:pendingAnchorMode, et:pendingEdgeT }; // pivot і прив'язка тайла в модалці — повернемо при закритті
     fmPivotAttach();
     fmMode = 'frames'; fmPivotBound = false; fmCollDrag = null; fmCollSel = null; fmApplyModeUI();
     fmPointers = {}; fmGesture = null;
@@ -69,7 +69,7 @@
     var f = frameMarkList[fmSel];
     if(f.w < 2){ toast(t('toastFrameTooNarrow')); return; }
     var w1 = Math.floor(f.w/2), w2 = f.w-w1;
-    var newFrame = { x:f.x+w1, w:w2, pivotX:f.pivotX, pivotY:f.pivotY, collisions:[], collTex:1 };
+    var newFrame = { x:f.x+w1, w:w2, pivotX:f.pivotX, pivotY:f.pivotY, anchorMode:f.anchorMode, edgeAnchorT:f.edgeAnchorT, collisions:[], collTex:1 };
     f.w = w1;
     frameMarkList.splice(fmSel+1, 0, newFrame);
     fmSel = fmSel+1;
@@ -99,7 +99,7 @@
     for(var i=0;i<n;i++){
       var w = Math.round((iw*(i+1))/n) - used;
       var old = frameMarkList[i];
-      newList.push({ x:used, w:Math.max(1,w), pivotX: old?old.pivotX:0.5, pivotY: old?old.pivotY:1, collisions: old ? (old.collisions||[]) : [], collTex:1 });
+      newList.push({ x:used, w:Math.max(1,w), pivotX: old?old.pivotX:0.5, pivotY: old?old.pivotY:1, anchorMode: old ? old.anchorMode : (frameMarkList[0] ? frameMarkList[0].anchorMode : pendingAnchorMode), edgeAnchorT: old ? old.edgeAnchorT : (frameMarkList[0] ? frameMarkList[0].edgeAnchorT : pendingEdgeT), collisions: old ? (old.collisions||[]) : [], collTex:1 });
       used += w;
     }
     frameMarkList = newList;
@@ -267,7 +267,7 @@
     var stepRow = { x:c01.x-origin.x, y:c01.y-origin.y };
     var cellVerts = diamondVertices();
 
-    var ga = (pendingAnchorMode === 'edge') ? pointOnDiamond(pendingEdgeT) : { x:0, y:0 };
+    var ga = fmFrameAnchor(f); // прив'язка до ромба САМЕ цього кадру
     var ax = ga.x, ay = ga.y;
     var x0 = ax - f.w*f.pivotX, y0 = ay - ih*f.pivotY; // ТІЛЬКИ pivot цього конкретного кадру
 

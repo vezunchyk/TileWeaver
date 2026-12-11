@@ -33,7 +33,7 @@
     fmPivotHolders.forEach(function(h){ h.ph.parentNode.insertBefore(h.el, h.ph); h.ph.parentNode.removeChild(h.ph); });
     fmPivotHolders = []; fmPivotAttached = false;
     toggleVariableFramesUI(); // поверне singlePivotSection у стан, який йому належить у модалці текстури
-    if(fmPivotSaved){ pendingPivotX = fmPivotSaved.x; pendingPivotY = fmPivotSaved.y; fmPivotSaved = null; }
+    if(fmPivotSaved){ pendingPivotX = fmPivotSaved.x; pendingPivotY = fmPivotSaved.y; pendingAnchorMode = fmPivotSaved.am; pendingEdgeT = fmPivotSaved.et; fmPivotSaved = null; updateEdgeAnchorDotPos(); }
     fmPivotCropKey = '';
     var tile = project.tiles[renameTargetId];
     if(tile){ pivotPickerImg.src = tile.dataURL; }
@@ -45,6 +45,8 @@
     var f = frameMarkList[fmSel], tile = frameMarkTile, ih = tile.img.naturalHeight;
     document.getElementById('fmPivotTitle').textContent = 'Кадр ' + (fmSel+1) + ' з ' + frameMarkList.length + ' · pivot цього кадру';
     pendingPivotX = f.pivotX; pendingPivotY = f.pivotY;
+    // Прив'язка до ромба — теж СВОЯ у кожного кадру: підтягуємо її з вибраного кадру ДО будь-якого запису назад
+    if(f.anchorMode){ pendingAnchorMode = f.anchorMode; pendingEdgeT = f.edgeAnchorT || 0; }
     var key = f.x + '_' + f.w + '_' + ih;
     if(key !== fmPivotCropKey){
       fmPivotCropKey = key;
@@ -52,5 +54,6 @@
       c.getContext('2d').drawImage(tile.img, f.x, 0, f.w, ih, 0, 0, f.w, ih);
       pivotPickerImg.src = c.toDataURL();
     }
+    updateEdgeAnchorDotPos();
     updatePivotDot();
   }

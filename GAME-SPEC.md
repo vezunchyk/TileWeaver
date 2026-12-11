@@ -24,7 +24,7 @@
   - `pivotX`, `pivotY` — точка на картинці (частка 0..1), яка стоїть у точці прив'язки.
   - `edgeAnchorT` (0..1) або `gridAnchor` (`center|top|right|bottom|left`) — де на ромбі клітинки стоїть pivot. `ancDx`, `ancDy` — додатковий зсув у px (від маркера pivot у редакторі).
   - `animFrames`, `animFrameMs`, `animLoop` — анімація-смуга з рівних кадрів по горизонталі.
-  - `frames` — кадри різної ширини (двері): `[{ x, w, pivotX, pivotY, collisions:[…] }]`. Якщо `frames.length > 1`, малюй і рахуй за ними.
+  - `frames` — кадри різної ширини (двері): `[{ x, w, pivotX, pivotY, anchorMode, edgeAnchorT, collisions:[…] }]`. Якщо `frames.length > 1`, малюй і рахуй за ними. Прив'язка до ромба — **окрема в кожного кадру**: `anchorMode:'center'` (центр клітинки) або `'edge'` + `edgeAnchorT` (0..1 по периметру); кадр без `anchorMode` бере прив'язку тайла. Точка прив'язки кадру = ромб кадру + `ancDx/ancDy` тайла. Прив'язка тайла (сортування, «офіційна» рамка) = прив'язка першого кадру. `GameCore.box/drawParams/frameCollWorld` це вже враховують.
   - `tag`, `folderId` — для класу малювання (розділ 4).
   - `autoShadow` — прапорець редактора (тінь створюється в редакторі як окреме розміщення).
 - `tileFolders` — `[{ id, name, parentId, tag }]`.

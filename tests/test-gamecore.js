@@ -11,6 +11,18 @@ let W=mk();
 // геометрія: тайл малюється там, де стоїть (жодного підйому поверху)
 const a=G.box(W,P('a','wall',0,{group:'h',floor:1}),0), b=G.box(W,P('b','wall',0,{group:'h',floor:2}),0);
 eq('поверх групи не зсуває тайл',a.y0-b.y0,0);
+// покадрова прив'язка до ромба: кожен кадр має свою точку (anchorMode/edgeAnchorT), без неї — прив'язка тайла
+{
+  const Wf=mk({tiles:{door:{pivotX:.5,pivotY:1,size:undefined,frames:[
+    {x:0,w:10,pivotX:.5,pivotY:1,anchorMode:'center'},
+    {x:10,w:10,pivotX:.5,pivotY:1,anchorMode:'edge',edgeAnchorT:0.5},
+    {x:20,w:10,pivotX:.5,pivotY:1}]}}});
+  Wf.size={door:{w:30,h:32}};
+  const pd=P('d','door',0);
+  const y0=G.box(Wf,pd,0).y0, y1=G.box(Wf,pd,1).y0, y2=G.box(Wf,pd,2).y0;
+  eq('кадр 1 (edge) стоїть нижче кадру 0 (center)', y1>y0, true);
+  eq('кадр без власної прив\'язки = прив\'язка тайла/першого кадру', y2, y0);
+}
 // порядок: рівень -> тег -> y
 eq('вищий рівень над нижчим хоч y менший',names(G.drawOrder(W,[P('hi','tree',0,{layerId:'U'}),P('lo','tree',500)],null)),'lo < hi');
 eq('від\'ємний рівень найнижче',names(G.drawOrder(W,[P('n','wall',999,{layerId:'N'}),P('a','wall',0)],null)),'n < a');

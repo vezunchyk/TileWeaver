@@ -127,6 +127,13 @@
     tile.frames.forEach(function(f){ if(f.w>m) m=f.w; });
     return m;
   }
+  // Наскільки (по X) прив'язка будь-якого кадру відрізняється від прив'язки першого кадру — запас для відсікання за екраном
+  function tileFrameAnchorSpread(tile){
+    if(!hasVariableFrames(tile)) return 0;
+    var a0 = baseGridAnchorOffset(tile, tile.frames[0]), m = 0;
+    tile.frames.forEach(function(f){ var a = baseGridAnchorOffset(tile, f); m = Math.max(m, Math.abs(a.x - a0.x)); });
+    return m;
+  }
   function hasAnyAnimatedTile(){
     return Object.keys(project.tiles).some(function(id){ return project.tiles[id].animFrames > 1; });
   }
@@ -215,13 +222,21 @@
   // Повна точка привʼязки = базова (центр/грань ромба) + додатковий зсув тайла (ancDx, ancDy).
   // Додатковий зсув зʼявляється, коли pivot-маркером на карті перетягують точку сортування:
   // так НОВІ розміщення стають рівно так само, як і вже поставлені (картинка не стрибає).
-  function gridAnchorOffset(tile){
-    var o = baseGridAnchorOffset(tile);
+  // frame (необов'язково): кадр тайла з кадрами різної ширини. Кожен кадр може мати СВОЮ прив'язку до ромба:
+  // frame.anchorMode = 'edge' (+ frame.edgeAnchorT 0..1) | 'center'. Кадр без anchorMode бере прив'язку тайла.
+  // Без аргументу для тайла з кадрами береться ПЕРШИЙ кадр — це «офіційна» прив'язка (сортування, рамка, маркер pivot).
+  // frame === null — примусово прив'язка тайла.
+  function gridAnchorOffset(tile, frame){
+    if(frame === undefined && hasVariableFrames(tile)) frame = tile.frames[0];
+    var o = baseGridAnchorOffset(tile, frame);
     if(tile && (tile.ancDx || tile.ancDy)) return { x:o.x + (tile.ancDx || 0), y:o.y + (tile.ancDy || 0) };
     return o;
   }
-  function baseGridAnchorOffset(tile){
+  function baseGridAnchorOffset(tile, frame){
     if(!tile) return { x:0, y:0 };
+    if(frame && frame.anchorMode){
+      return (frame.anchorMode === 'edge' && typeof frame.edgeAnchorT === 'number') ? pointOnDiamond(frame.edgeAnchorT) : { x:0, y:0 };
+    }
     if(typeof tile.edgeAnchorT === 'number') return pointOnDiamond(tile.edgeAnchorT);
     var anchor = tile.gridAnchor;
     if(!anchor || anchor === 'center') return { x:0, y:0 };
@@ -279,7 +294,7 @@
     var f = tileFrameAt(tile, frameIdx);
     var iw = f.w, ih = img.naturalHeight;
     var w = iw * p.scaleX, h = ih * p.scaleY;
-    var ga = gridAnchorOffset(tile);
+    var ga = gridAnchorOffset(tile, f); // прив'язка до ромба САМЕ цього кадру
     var ax = p.x + ga.x, ay = p.y + ga.y;
     var x0 = ax - w*f.pivotX, y0 = ay - h*f.pivotY;
     return { x0:x0, y0:y0, x1:x0+w, y1:y0+h, w:w, h:h, pv:{x:f.pivotX,y:f.pivotY} };

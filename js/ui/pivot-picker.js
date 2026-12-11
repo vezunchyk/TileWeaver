@@ -265,6 +265,9 @@
     updateEdgeAnchorDotPos();
   }
   function updateEdgeAnchorDotPos(){
+    if(fmPivotBound && frameMarkList && frameMarkList.length){ // режим «Pivot» редактора кадрів: прив'язка до ромба — окрема для кожного кадру
+      var af = frameMarkList[Math.min(fmSel, frameMarkList.length-1)]; af.anchorMode = pendingAnchorMode; af.edgeAnchorT = pendingEdgeT;
+    }
     var hasAnc = !!(pendingAncX || pendingAncY);
     if(pendingAnchorMode === 'edge' || hasAnc){
       var verts = edgeAnchorUIVerts || computeEdgeAnchorUIVerts();

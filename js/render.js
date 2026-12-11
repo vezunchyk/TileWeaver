@@ -85,7 +85,7 @@
       var iw = tl.img.naturalWidth, pv;
       if(d.variable){
         var f0 = tl.frames[0]; iw = f0.w; pv = { x:f0.pivotX, y:f0.pivotY };
-        var ex = tileMaxFrameW(tl) - f0.w; if(ex > 0) d.extra = ex;
+        var ex = Math.max(0, tileMaxFrameW(tl) - f0.w) + tileFrameAnchorSpread(tl); if(ex > 0) d.extra = ex;
       } else {
         if(tl.animFrames > 1) iw = iw / tl.animFrames;
         pv = tilePivot(tl);
