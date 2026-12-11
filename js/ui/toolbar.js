@@ -7,6 +7,15 @@
     else if(a==='clr'){ colMulti={}; }
     else if(!ids.length){ toast('Нічого не виділено'); return; }
     else if(a==='del'){ if(!confirm('Видалити колізій: '+ids.length+'?')) return; pushUndo(); project.collisions=project.collisions.filter(function(c){ return !(colMulti[c.id] && !c.locked); }); colMulti={}; saveActiveProject(); }
+    else if(a==='grp'){
+      var first = project.collisions.find(function(c){ return colMulti[c.id] && !c.locked; });
+      var gn = prompt(t('promptGroupNameEmpty'), (first && first.group) || '');
+      if(gn === null) return;
+      gn = String(gn).trim();
+      pushUndo();
+      project.collisions.forEach(function(c){ if(colMulti[c.id] && !c.locked){ if(gn === '') delete c.group; else c.group = gn; } });
+      saveActiveProject(); toast(t('toastGroupSaved'));
+    }
     else { var nf=parseInt(prompt('На який рівень перенести виділені (число, може бути від\'ємним):', curCollLevel())); if(isNaN(nf)) return; pushUndo(); project.collisions.forEach(function(c){ if(colMulti[c.id]) c.level=nf; }); saveActiveProject(); }
     buildModeBar(); render();
   }
@@ -39,7 +48,7 @@
       lvArr.forEach(function(n){ var b=document.createElement('button'); b.textContent='Рів.'+n; b.className=collisionLevel===n?'active':''; b.title='Рівень нових колізій'; b.addEventListener('click',function(){ collisionLevel=n; buildModeBar(); render(); }); modeBar.appendChild(b); });
       var bpl=document.createElement('button'); bpl.textContent='＋'; bpl.title='Інший рівень (число)'; bpl.addEventListener('click',function(){ var v=parseInt(prompt('Рівень нових колізій (число, може бути від\'ємним):', curCollLevel())); if(isNaN(v)) return; collisionLevel=v; buildModeBar(); render(); }); modeBar.appendChild(bpl);
       var bs=document.createElement('button'); bs.textContent='▭ Виділити'; bs.className=colSelectMode?'active':''; bs.addEventListener('click',function(){ colSelectMode=!colSelectMode; if(!colSelectMode) colMulti={}; buildModeBar(); render(); }); modeBar.appendChild(bs);
-      if(colSelectMode){ [['🗑 Видалити ('+Object.keys(colMulti).length+')','del'],['→ Рів.…','fN'],['Усі','all'],['✕','clr']].forEach(function(m){ var b=document.createElement('button'); b.textContent=m[0]; b.addEventListener('click',function(){ colMultiAct(m[1]); }); modeBar.appendChild(b); }); }
+      if(colSelectMode){ [['🗑 Видалити ('+Object.keys(colMulti).length+')','del'],['→ Рів.…','fN'],['🏠 Група…','grp'],['Усі','all'],['✕','clr']].forEach(function(m){ var b=document.createElement('button'); b.textContent=m[0]; b.addEventListener('click',function(){ colMultiAct(m[1]); }); modeBar.appendChild(b); }); }
     } else if(tool==='clone'){
       modeBar.style.display='flex';
       [['line','cloneLine'],['fillrect','cloneFillRect'],['filldiamond','cloneFillDiamond'],['stamp','cloneStamp'],['scatter','cloneScatter'],['block','']].forEach(function(m){
