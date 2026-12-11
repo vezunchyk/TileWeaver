@@ -103,7 +103,9 @@ function buildFloorBar(){
 
 // ---------- Маркер pivot (він же точка сортування) ----------
 function pivotMarkerScreen(p){
-  var tile = project.tiles[p.tileId], ga = gridAnchorOffset(tile);
+  // У тайла з кадрами у кожного кадру своя точка на ромбі: маркер стоїть там, де pivot ПОКАЗАНОГО зараз кадру (як у редакторі кадрів)
+  var tile = project.tiles[p.tileId];
+  var ga = gridAnchorOffset(tile, hasVariableFrames(tile) ? tileFrameAt(tile, getAnimFrameIndex(tile, p)) : undefined);
   return worldToScreen(p.x + ga.x, p.y + ga.y);
 }
 function drawPivotMarker(ctx){

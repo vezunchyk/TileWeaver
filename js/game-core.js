@@ -153,10 +153,15 @@
   function isGround(W, p){ return placementClass(W, p) === S.CLS.FLOOR; }
 
   // ---------- порядок малювання ----------
-  function sortY(W, p){ var t = W.tiles[p.tileId], ga = t ? anchor(W, t) : { x:0, y:0 }; return p.y + ga.y; }
-  function item(W, p, n){
+  // Лінія сортування = Y точки прив'язки ПОКАЗАНОГО кадру (у кожного кадру своя прив'язка до ромба); clock — як у drawParams/frameIndex
+  function sortY(W, p, clock){
+    var t = W.tiles[p.tileId];
+    var ga = t ? anchor(W, t, hasVariableFrames(t) ? frameAt(t, frameIndex(t, p, clock)) : undefined) : { x:0, y:0 };
+    return p.y + ga.y;
+  }
+  function item(W, p, n, clock){
     var inf = layerInfo(W, p);
-    return { p:p, cls:placementClass(W, p), level:levelOf(W, p), li:inf.li, y:sortY(W, p), n:n };
+    return { p:p, cls:placementClass(W, p), level:levelOf(W, p), li:inf.li, y:sortY(W, p, clock), n:n };
   }
   // actor = { x, y, level } — ноги персонажа і його РІВЕНЬ. Повертає масив розміщень у порядку малювання (знизу вгору)
   // з маркером GameCore.ACTOR на місці персонажа. Без actor — лише тайли.
@@ -174,11 +179,11 @@
     });
     return set;
   }
-  function drawOrder(W, list, actor){
+  function drawOrder(W, list, actor, clock){
     var inside = actor ? insideGroups(W, actor) : {}, items = [], n = 0;
     list.forEach(function(p){
       if(actor && p.group && inside[p.group] != null && (p.isRoof || floorOf(p) > inside[p.group])) return; // верхні поверхи й дах сховано
-      items.push(item(W, p, n++));
+      items.push(item(W, p, n++, clock));
     });
     if(actor) items.push({ p:ACTOR, cls:S.CLS.STAND, level:actor.level, li:1e9, y:actor.y, n:n });
     S.sortItems(items);

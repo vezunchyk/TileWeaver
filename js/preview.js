@@ -4,7 +4,7 @@
   /* ---- Порядок малювання «Перегляду» (правило — у js/sort.js): рівень шару -> тег -> y -> позиція шару -> номер ---- */
   // Поверх групи (будинку) на порядок не впливає — лише ховає верхні поверхи й дах, коли персонаж усередині.
   function pvFloorOf(p){ return p.isRoof ? 1000 : ((p.floor >= 1) ? Math.min(15, Math.floor(p.floor)) : 1); }
-  function pvSy(p){ var t = project.tiles[p.tileId], ga = t ? gridAnchorOffset(t) : {x:0,y:0}; return p.y + ga.y; } // лінія сортування = Y точки привʼязки (pivot), як у Unity
+  function pvSy(p){ var t = project.tiles[p.tileId], ga = t ? gridAnchorOffset(t, hasVariableFrames(t) ? tileFrameAt(t, getAnimFrameIndex(t, p)) : undefined) : {x:0,y:0}; return p.y + ga.y; } // лінія сортування = Y точки привʼязки (pivot), як у Unity
   var dcMemo = null, lvMemo = null;
   // Клас з тега: тег тайла, далі тег його папки (і батьківських папок). Жодних здогадок за назвою папки.
   function tileDrawClass(tileId){
