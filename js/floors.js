@@ -23,6 +23,8 @@ function curCollLevel(){ return collisionLevel !== null ? collisionLevel : SortR
 // Нові тайли активної групи отримують групу й активний поверх (дах — з прапорцем isRoof).
 // Без активної групи тайл лишається без групи й без поверху; при копіюванні (src) він бере групу/поверх джерела.
 function stampFloor(np, src){
+  // Копія/вставка/штамп тайла, що вже має групу, лишається у СВОЇЙ групі (у вставці це новa група з ремапу) — активна група її не перезаписує
+  if(src && src.group != null){ if(src.floor != null) np.floor = src.floor; if(src.isRoof) np.isRoof = true; return np; }
   if(activeGroup){ np.group = activeGroup; np.floor = editFloor; if(editRoof) np.isRoof = true; else delete np.isRoof; }
   else if(src){ if(np.group == null && src.group != null) np.group = src.group; if(src.floor != null) np.floor = src.floor; if(src.isRoof) np.isRoof = true; }
   return np;

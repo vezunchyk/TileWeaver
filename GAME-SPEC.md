@@ -131,7 +131,7 @@ if(d.transformed){                          // поворот / віддзерк
 var order = GameCore.drawOrder(W, vis, actor);
 var fade  = GameCore.fadeGroups(W, order, actor);   // { "назваГрупи": true } — групи, ЗА якими стоїть персонаж
 // для кожного розміщення p перед малюванням:
-var target = GameCore.fadeAlpha(W, p, fade, actor);  // 1 або GameCore.FADE_ALPHA (0.35)
+var target = GameCore.fadeAlpha(W, p, fade, actor);  // 1 або GameCore.FADE_ALPHA (0.6)
 // плавно: cur[group] = GameCore.fadeStep(cur[group] ?? 1, target, dtMs)   // повний перехід за GameCore.FADE_MS (180 мс)
 ctx.globalAlpha = cur; /* намалювати */ ctx.globalAlpha = 1;
 ```

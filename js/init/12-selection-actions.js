@@ -192,16 +192,22 @@
             var firstPg = placementById(selected.ids[0]);
             var ng = prompt(t('promptGroupNameEmpty'), firstPg&&firstPg.group || '');
             if (ng === null) return;
+            // Рамка могла зачепити тайли ІНШОГО будинку (беруться й ті, до яких лише торкається спрайт). Не перезаписуємо їм групу мовчки.
+            var onlyFree = false;
+            if(ng !== ''){
+                var foreignG = {}, foreignN = 0;
+                selected.ids.forEach(function(id){ var pp = placementById(id); if(pp && pp.group && pp.group !== ng){ foreignG[pp.group] = 1; foreignN++; } });
+                if(foreignN) onlyFree = !confirm('У виділенні ' + foreignN + ' тайл(ів) уже з іншої групи (' + Object.keys(foreignG).slice(0,3).join(', ') + ').\nOK — змінити групу й їм теж.\nСкасувати — дати групу лише тайлам без групи (чужі не чіпати).');
+            }
             pushUndo();
             selected.ids.forEach(function(id){
                 var pp = placementById(id);
                 if(!pp) return;
-                if(ng==='') delete pp.group; else pp.group = ng;
+                if(ng==='') delete pp.group;
+                else if(!(onlyFree && pp.group && pp.group !== ng)) pp.group = ng;
             });
-            // Без цього панель не оновлювалась одразу — Поверх/Дах не зʼявлялись, поки не
-            // перевиділиш обʼєкти заново. Тепер кнопки з'являються одразу після призначення.
-            if(ng !== '') setActiveGroup(ng);
-            selected.houseGroup = ng==='' ? null : ng;
+            // Групу ТІЛЬКИ призначаємо вибраним тайлам. «Активну групу» (куди кладуться нові тайли) більше не вмикаємо самі.
+            selected.houseGroup = ng==='' ? null : (selected.ids.every(function(id){ var pp = placementById(id); return pp && pp.group === ng; }) ? ng : null);
             toast(ng==='' ? 'Групу знято' : 'Групу призначено: '+ng);
             render(); saveActiveProject();
         } else if (act === 'multi-floor') {
@@ -376,8 +382,7 @@
         if(ng2===null) return;
         pushUndo();
         if(ng2==='') delete p.group; else p.group = ng2;
-        if(ng2 !== '') setActiveGroup(ng2);
-        render(); saveActiveProject(); return;
+        render(); saveActiveProject(); return; // «активну групу» не вмикаємо: група призначається лише цьому тайлу
       }
       if(act==='floor'){
         var nf2 = prompt(t('promptFloorNumEmpty'), p.floor!=null ? p.floor : '');
