@@ -190,6 +190,36 @@
     return items.map(function(it){ return it.p; });
   }
 
+  // ---------- прозорість верхніх поверхів, коли персонаж ЗА будинком ----------
+  // Персонаж «за групою»: серед тайлів ПІСЛЯ нього в порядку малювання є тайл цієї групи, що перекриває його рамку
+  // (підлоги його рівня й нижче не рахуються). Групи, у яких він стоїть УСЕРЕДИНІ, сюди не потрапляють — там діє «сховати верх».
+  // Тоді обʼєкти цієї групи ВИЩОГО за персонажа рівня й дах стають прозорими (FADE_ALPHA); решта лишається як є.
+  var FADE_ALPHA = 0.35, FADE_MS = 180, ACTOR_HALF_W = 24, ACTOR_H = 64; // рамка персонажа: ±24 по X, 64 вгору від ніг (як у «Перегляді»); actor.hw / actor.h — свої
+  // order — результат drawOrder(W, list, actor). Повертає { назваГрупи: true } для груп, ЗА якими стоїть персонаж.
+  function fadeGroups(W, order, actor, clock){
+    var out = {}, inside = insideGroups(W, actor), seen = false;
+    var hw = actor.hw || ACTOR_HALF_W, h = actor.h || ACTOR_H;
+    for(var i = 0; i < order.length; i++){
+      var p = order[i];
+      if(p === ACTOR){ seen = true; continue; }
+      if(!seen || !p.group || out[p.group] || inside[p.group] != null) continue;
+      if(placementClass(W, p) === S.CLS.FLOOR && levelOf(W, p) <= actor.level) continue;
+      var t = W.tiles[p.tileId], b = box(W, p, t ? frameIndex(t, p, clock) : 0);
+      if(b.x0 >= actor.x + hw || b.x1 <= actor.x - hw || b.y0 >= actor.y || b.y1 <= actor.y - h) continue;
+      out[p.group] = true;
+    }
+    return out;
+  }
+  // Цільова прозорість розміщення: FADE_ALPHA — якщо його група в fade і воно вище рівня персонажа (або дах), інакше 1
+  function fadeAlpha(W, p, fade, actor){
+    return (p.group && fade && fade[p.group] && (p.isRoof || levelOf(W, p) > actor.level)) ? FADE_ALPHA : 1;
+  }
+  // Плавний перехід: кроком dtMs наближає поточну прозорість cur до цільової target за FADE_MS на повний діапазон
+  function fadeStep(cur, target, dtMs){
+    var st = (1 - FADE_ALPHA) * dtMs / FADE_MS;
+    return cur < target ? Math.min(target, cur + st) : Math.max(target, cur - st);
+  }
+
   // ---------- колізії ----------
   function pointInPoly(x, y, pts){
     var inside = false;
@@ -298,6 +328,7 @@
     box: box, officialBox: officialBox, drawParams: drawParams,
     tileClass: tileClass, placementClass: placementClass, isGround: isGround,
     sortY: sortY, insideGroups: insideGroups, drawOrder: drawOrder,
+    fadeGroups: fadeGroups, fadeAlpha: fadeAlpha, fadeStep: fadeStep, FADE_ALPHA: FADE_ALPHA, FADE_MS: FADE_MS,
     pointInPoly: pointInPoly, shapeHas: shapeHas, frameCollWorld: frameCollWorld, colliders: colliders, blockedAt: blockedAt,
     moveTo: moveTo, updateLevelByZones: updateLevelByZones, step: step, actorScreenY: actorScreenY
   };

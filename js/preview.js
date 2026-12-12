@@ -78,6 +78,26 @@
     if(tl && hasVariableFrames(tl)) return placementRenderBBox(p, getAnimFrameIndex(tl, p));
     return placementBBox(p);
   }
+  // Плавна прозорість груп: pvs.fadeCur = { група: поточна alpha } (немає запису = 1). Ті самі константи, що в game-core.js
+  var PV_FADE_ALPHA = 0.35, PV_FADE_MS = 180;
+  function pvStepFade(target){
+    var now = (typeof performance !== 'undefined') ? performance.now() : Date.now(), dt = (pvs.fadeT && now - pvs.fadeT < 100) ? now - pvs.fadeT : 16; pvs.fadeT = now;
+    var cur = pvs.fadeCur || (pvs.fadeCur = {}), step = (1 - PV_FADE_ALPHA) * dt / PV_FADE_MS, busy = false, keys = {};
+    Object.keys(cur).forEach(function(g){ keys[g] = 1; }); Object.keys(target).forEach(function(g){ keys[g] = 1; });
+    Object.keys(keys).forEach(function(g){
+      var to = target[g] ? PV_FADE_ALPHA : 1, c = cur[g] == null ? 1 : cur[g];
+      c = c < to ? Math.min(to, c + step) : Math.max(to, c - step);
+      if(c === 1) delete cur[g]; else cur[g] = c;
+      if(c !== to) busy = true;
+    });
+    if(busy && typeof scheduleRender === 'function') scheduleRender();
+  }
+  // Множник прозорості розміщення в «Перегляді»: лише обʼєкти групи вищого за персонажа рівня й дах
+  function pvFadeAlpha(p){
+    if(!pvs.on || !pvs.fadeCur || !p.group) return 1;
+    var a = pvs.fadeCur[p.group]; if(a == null) return 1;
+    return (p.isRoof || pvLevelOf(p) > pvs.level) ? a : 1;
+  }
   function pvBuildOrder(vis){
     drawSortBegin();
     var inside = pvInsideGroups();
@@ -105,6 +125,16 @@
     pvs.info = 'Ноги: ' + Math.round(pvs.x) + ', ' + Math.round(pvs.y) + ' · рівень ' + pvs.level
       + (pvs.inside.length ? ' · у будинку ' + pvs.inside.join(', ') : ' · поза будинком')
       + '\n' + (cover.length ? 'Закриває: ' + cover.join('; ') : 'Нічого не закриває');
+    // Персонаж ЗА групою (її тайл після нього в порядку малювання й перекриває його) -> обʼєкти цієї групи вищого рівня й дах прозоріють
+    var fadeT = {}, seenA = false;
+    for(var k = 0; k < out.length; k++){
+      var o = out[k];
+      if(o === PV_ACTOR){ seenA = true; continue; }
+      if(!seenA || !o.group || fadeT[o.group] || inside[o.group] != null) continue;
+      if(drawClass(o) === SortRules.CLS.FLOOR && pvLevelOf(o) <= pvs.level) continue;
+      if(pvOverlapsActor(pvBBox(o))) fadeT[o.group] = true;
+    }
+    pvStepFade(fadeT);
     drawSortEnd();
     var box = document.getElementById('pvInfoBox');
     if(box) box.textContent = pvs.info;

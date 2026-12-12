@@ -26,6 +26,27 @@ eq('поверх групи не зсуває тайл',a.y0-b.y0,0);
   const s0=G.sortY(Wf,P('d0','door',0,{animFrame:0})), s1=G.sortY(Wf,P('d1','door',0,{animFrame:1}));
   eq('лінія сортування: кадр 1 (edge) нижче кадру 0 (center)', s1>s0, true);
 }
+// персонаж ЗА групою: обʼєкти цієї групи вищого рівня й дах прозоріють; рівень персонажа й нижче — ні
+{
+  const Wg=mk(), wl=P('wl','wall',100,{group:'h',floor:1}), up=P('up','wall',100,{group:'h',floor:2,layerId:'U'}),
+        rf=P('rf','wall',100,{group:'h',isRoof:true,layerId:'U'}), other=P('o','tree',100,{layerId:'U'});
+  const list=[wl,up,rf,other];
+  const behind={x:0,y:60,level:0}, front={x:0,y:200,level:0}, aside={x:500,y:60,level:0};
+  let ord=G.drawOrder(Wg,list,behind), fd=G.fadeGroups(Wg,ord,behind);
+  eq('за будинком: група h прозора', fd, {h:true});
+  eq('вищий рівень групи прозорий', G.fadeAlpha(Wg,up,fd,behind), G.FADE_ALPHA);
+  eq('дах прозорий', G.fadeAlpha(Wg,rf,fd,behind), G.FADE_ALPHA);
+  eq('стіна рівня персонажа не прозора', G.fadeAlpha(Wg,wl,fd,behind), 1);
+  eq('обʼєкт поза групою не прозорий', G.fadeAlpha(Wg,other,fd,behind), 1);
+  ord=G.drawOrder(Wg,list,front); eq('перед будинком — нічого не прозоре', G.fadeGroups(Wg,ord,front), {});
+  ord=G.drawOrder(Wg,list,aside); eq('збоку (не перекриває) — нічого не прозоре', G.fadeGroups(Wg,ord,aside), {});
+  // усередині (ноги на підлозі групи свого рівня) діє «сховати верх», а не прозорість
+  const inW=[P('fl1','fl',60,{group:'h',floor:1}),wl,up,rf], inA={x:0,y:60,level:0};
+  const Wi=mk({placements:inW});  // insideGroups дивиться на ВСІ розміщення світу
+  eq('усередині будинку — без прозорості', G.fadeGroups(Wi,G.drawOrder(Wi,inW,inA),inA), {});
+  eq('плавний крок вниз', G.fadeStep(1,G.FADE_ALPHA,G.FADE_MS/2)<1, true);
+  eq('крок не перескакує ціль', G.fadeStep(0.4,G.FADE_ALPHA,10000), G.FADE_ALPHA);
+}
 // порядок: рівень -> тег -> y
 eq('вищий рівень над нижчим хоч y менший',names(G.drawOrder(W,[P('hi','tree',0,{layerId:'U'}),P('lo','tree',500)],null)),'lo < hi');
 eq('від\'ємний рівень найнижче',names(G.drawOrder(W,[P('n','wall',999,{layerId:'N'}),P('a','wall',0)],null)),'n < a');

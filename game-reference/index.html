@@ -73,19 +73,34 @@ function draw(){
     var b = GameCore.box(W, p, 0); return b.x1 > x0 - 200 && b.x0 < x0 + vw + 200 && b.y1 > y0 - 200 && b.y0 < y0 + vh + 200;
   });
   // 2. порядок малювання (правила — у sort.js/game-core.js)
-  GameCore.drawOrder(W, vis, actor).forEach(function(p){
+  var order = GameCore.drawOrder(W, vis, actor);
+  stepFade(GameCore.fadeGroups(W, order, actor)); // персонаж ЗА групою -> її верхні поверхи й дах прозоріють
+  order.forEach(function(p){
     if(p === GameCore.ACTOR){ drawActor(); return; }
     var im = imgs[p.tileId]; if(!im) return;
     var d = GameCore.drawParams(W, p);
+    var fa = fadeOf(p); if(fa !== 1) ctx.globalAlpha = fa;
     if(d.transformed){
       ctx.save(); ctx.translate(d.pcx, d.pcy); if(d.rot) ctx.rotate(d.rot); ctx.scale(d.flipX?-1:1, d.flipY?-1:1);
       if(d.skewX) ctx.transform(1,0,d.skewX,1,0,0);
       ctx.drawImage(im, d.sx, d.sy, d.sw, d.sh, -d.bw*d.pvx, -d.bh*d.pvy, d.bw, d.bh); ctx.restore();
     } else ctx.drawImage(im, d.sx, d.sy, d.sw, d.sh, d.bx, d.by, d.bw, d.bh);
+    if(fa !== 1) ctx.globalAlpha = 1;
   });
   if(document.getElementById('dbg').checked) drawCollisions();
   info.textContent = 'ноги ' + actor.x + ', ' + actor.y + ' · рівень ' + actor.level + ' · тайлів у кадрі ' + vis.length + '\nстрілки/WASD або тап — рух';
 }
+// Поточна прозорість груп (немає запису = 1); плавно йде до цільової за GameCore.FADE_MS
+var fadeCur = {}, fadeT = 0;
+function stepFade(target){
+  var now = performance.now(), dt = (fadeT && now - fadeT < 100) ? now - fadeT : 16; fadeT = now;
+  var keys = {}; Object.keys(fadeCur).forEach(function(g){ keys[g] = 1; }); Object.keys(target).forEach(function(g){ keys[g] = 1; });
+  Object.keys(keys).forEach(function(g){
+    var to = target[g] ? GameCore.FADE_ALPHA : 1, c = GameCore.fadeStep(fadeCur[g] == null ? 1 : fadeCur[g], to, dt);
+    if(c === 1) delete fadeCur[g]; else fadeCur[g] = c;
+  });
+}
+function fadeOf(p){ var a = p.group ? fadeCur[p.group] : null; return (a == null) ? 1 : (GameCore.fadeAlpha(W, p, fadeCur, actor) === 1 ? 1 : a); }
 function drawActor(){
   var y = GameCore.actorScreenY(W, actor);
   ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(actor.x, y, 8, 4, 0, 0, 7); ctx.fill();

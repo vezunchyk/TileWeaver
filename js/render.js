@@ -187,6 +187,7 @@
       }
       var bx = Math.round(bx0) - worldX0, by = Math.round(by0) - worldY0;
       var ha = getHouseAlpha(p);
+      if(pvs.on && ha !== 0) ha *= pvFadeAlpha(p); // «Перегляд»: персонаж за будинком — верхні поверхи прозоріють
       if(rot || p.flipX || p.flipY || skewX){
         // КРИТИЧНО: обертати/віддзеркалювати треба навколо PIVOT-точки, а НЕ навколо центру bbox —
         // інакше pivot "з'їжджає" з клітинки щоразу, коли міняється кут/фліп.
