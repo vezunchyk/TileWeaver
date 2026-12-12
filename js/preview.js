@@ -79,7 +79,7 @@
     return placementBBox(p);
   }
   // Плавна прозорість груп: pvs.fadeCur = { група: поточна alpha } (немає запису = 1). Ті самі константи, що в game-core.js
-  var PV_FADE_ALPHA = 0.6, PV_FADE_MS = 180;
+  var PV_FADE_ALPHA = 0.8, PV_FADE_MS = 180;
   function pvStepFade(target){
     var now = (typeof performance !== 'undefined') ? performance.now() : Date.now(), dt = (pvs.fadeT && now - pvs.fadeT < 100) ? now - pvs.fadeT : 16; pvs.fadeT = now;
     var cur = pvs.fadeCur || (pvs.fadeCur = {}), step = (1 - PV_FADE_ALPHA) * dt / PV_FADE_MS, busy = false, keys = {};
