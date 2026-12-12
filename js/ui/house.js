@@ -27,7 +27,7 @@
       hsBtn('view', '🏘 Показати поверхи (напівпрозоро)')+
       (objs.length < all ? hsBtn('selall', '🔎 Обрати весь будинок ('+all+')') : '')+
       hsBtn('shadow', '🌑 Тінь будинку')+
-      hsBtn('rename', '✏ Змінити назву групи')+
+      hsBtn('rename', '✏ Змінити назву групи (вибраним тайлам)')+
       hsBtn('ungroup', '🚫 Розгрупувати вибране', 'danger');
     m.style.display = 'flex';
   }

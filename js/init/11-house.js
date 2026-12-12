@@ -37,9 +37,13 @@
       var nn = prompt(t('promptGroupNameEmpty'), g);
       if(nn === null || nn === '') return;
       pushUndo();
-      project.placements.forEach(function(o){ if(o.group === g) o.group = nn; });
-      project.collisions.forEach(function(c){ if(c.group === g) c.group = nn; });
-      (project.areas || []).forEach(function(a){ if(a.group === g) a.group = nn; });
+      // Нову назву отримують ЛИШЕ вибрані тайли (objs) — не всі з такою самою назвою по всій карті
+      objs.forEach(function(o){ if(o.group === g) o.group = nn; });
+      // Колізії й області йдуть за назвою лише коли перейменовано ВСЮ групу (жоден тайл зі старою назвою не лишився)
+      if(!project.placements.some(function(o){ return o.group === g; })){
+        project.collisions.forEach(function(c){ if(c.group === g) c.group = nn; });
+        (project.areas || []).forEach(function(a){ if(a.group === g) a.group = nn; });
+      }
       if(selected && selected.type === 'multi') selected.houseGroup = nn;
       houseDone();
     } else if(a === 'ungroup'){
