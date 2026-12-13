@@ -105,7 +105,11 @@
   // (Дугласа–Пекера) і переводимо у світ тим самим перетворенням, що й opaqueWorldBBox. Так колізія лягає
   // на саму текстуру, а не на прозорі кути прямокутника. Повертає масив {x,y} або null.
   function traceOpaqueContour(a, W, sx, fw, fh, cell, feet){
-    var gw = Math.ceil(fw/cell), gh = Math.ceil(fh/cell), m = new Uint8Array(gw*gh);
+    // «Ноги»: смуга колізії ВИЩА на FEET_UP і виступає НИЖЧЕ низу текстури на FEET_DOWN (пікселі текстури) — щоб гравець не підходив до малюнка впритик.
+    // Міняй ці два числа тут (0 і 0 = як раніше). Це лише для нових колізій «Ноги»; уже створені не змінюються.
+    var FEET_UP = 3, FEET_DOWN = 4;
+    var upC = feet ? Math.ceil(FEET_UP/cell) : 0, downC = feet ? Math.ceil(FEET_DOWN/cell) : 0;
+    var gw = Math.ceil(fw/cell), gh = Math.ceil(fh/cell) + downC, m = new Uint8Array(gw*gh); // нижні downC рядків — порожні запас під виступ нижче текстури
     for(var y=0; y<fh; y++){ var row = y*W + sx, gr = Math.floor(y/cell)*gw;
       for(var x=0; x<fw; x++){ if(a[row+x] > 16) m[gr + Math.floor(x/cell)] = 1; } }
     if(feet){
@@ -121,7 +125,8 @@
       var m2 = new Uint8Array(m.length);
       for(var c1=0; c1<gw; c1++){ if(!keep[c1]) continue;
         var th = Math.max(1, Math.round((bot[c1]-top[c1]+1)*0.25));
-        for(var y2=bot[c1]-th+1; y2<=bot[c1]; y2++){ if(m[y2*gw+c1]) m2[y2*gw+c1] = 1; } }
+        var yb0 = bot[c1]-th+1; // верх звичайної смуги
+        for(var y2=Math.max(top[c1], yb0-upC); y2<=bot[c1]+downC; y2++){ if(y2 < yb0 || y2 > bot[c1] || m[y2*gw+c1]) m2[y2*gw+c1] = 1; } } // вище й нижче смуги — заповнюємо без перевірки прозорості
       m = m2;
     }
     // найбільша 8-звʼязна компонента
