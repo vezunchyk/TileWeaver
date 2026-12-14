@@ -157,7 +157,16 @@
   function sortY(W, p, clock){
     var t = W.tiles[p.tileId];
     var ga = t ? anchor(W, t, hasVariableFrames(t) ? frameAt(t, frameIndex(t, p, clock)) : undefined) : { x:0, y:0 };
-    return p.y + ga.y;
+    // Тайл з увімкненою «лінією сортування» (2 точки): для порівняння з іншими обʼєктами — середина відрізка (проти персонажа див. drawOrder)
+    var lw = lineWorld(W, p);
+    return lw ? S.lineMidY(lw) : p.y + ga.y;
+  }
+  // Відрізок A-B лінії сортування розміщення у світових координатах; null — лінії немає (вимкнена або тайл із кадрами різної ширини)
+  function lineWorld(W, p){
+    var t = W.tiles[p.tileId];
+    if(!t || !S.lineActive(t) || hasVariableFrames(t)) return null;
+    var d = drawParams(W, p, 0);
+    return S.lineWorld(t.sortLine, { pcx:d.pcx, pcy:d.pcy, bw:d.bw, bh:d.bh, pvx:d.pvx, pvy:d.pvy, rot:d.rot, flipX:d.flipX, flipY:d.flipY, skewX:d.skewX });
   }
   function item(W, p, n, clock){
     var inf = layerInfo(W, p);
@@ -183,7 +192,9 @@
     var inside = actor ? insideGroups(W, actor) : {}, items = [], n = 0;
     list.forEach(function(p){
       if(actor && p.group && inside[p.group] != null && (p.isRoof || floorOf(p) > inside[p.group])) return; // верхні поверхи й дах сховано
-      items.push(item(W, p, n++, clock));
+      var it = item(W, p, n++, clock);
+      if(actor){ var lw = lineWorld(W, p); if(lw) it.y = S.lineYAt(lw, actor.x); } // лінія сортування: проти персонажа — її висота в x ніг
+      items.push(it);
     });
     if(actor) items.push({ p:ACTOR, cls:S.CLS.STAND, level:actor.level, li:1e9, y:actor.y, n:n });
     S.sortItems(items);
@@ -327,7 +338,7 @@
     diamondVertices: diamondVertices, pointOnDiamond: pointOnDiamond, tilePivot: tilePivot, anchor: anchor,
     box: box, officialBox: officialBox, drawParams: drawParams,
     tileClass: tileClass, placementClass: placementClass, isGround: isGround,
-    sortY: sortY, insideGroups: insideGroups, drawOrder: drawOrder,
+    sortY: sortY, lineWorld: lineWorld, insideGroups: insideGroups, drawOrder: drawOrder,
     fadeGroups: fadeGroups, fadeAlpha: fadeAlpha, fadeStep: fadeStep, FADE_ALPHA: FADE_ALPHA, FADE_MS: FADE_MS,
     pointInPoly: pointInPoly, shapeHas: shapeHas, frameCollWorld: frameCollWorld, colliders: colliders, blockedAt: blockedAt,
     moveTo: moveTo, updateLevelByZones: updateLevelByZones, step: step, actorScreenY: actorScreenY

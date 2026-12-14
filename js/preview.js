@@ -4,7 +4,25 @@
   /* ---- Порядок малювання «Перегляду» (правило — у js/sort.js): рівень шару -> тег -> y -> позиція шару -> номер ---- */
   // Поверх групи (будинку) на порядок не впливає — лише ховає верхні поверхи й дах, коли персонаж усередині.
   function pvFloorOf(p){ return p.isRoof ? 1000 : ((p.floor >= 1) ? Math.min(15, Math.floor(p.floor)) : 1); }
-  function pvSy(p){ var t = project.tiles[p.tileId], ga = t ? gridAnchorOffset(t, hasVariableFrames(t) ? tileFrameAt(t, getAnimFrameIndex(t, p)) : undefined) : {x:0,y:0}; return p.y + ga.y; } // лінія сортування = Y точки привʼязки (pivot), як у Unity
+  function pvSy(p){
+    var t = project.tiles[p.tileId], ga = t ? gridAnchorOffset(t, hasVariableFrames(t) ? tileFrameAt(t, getAnimFrameIndex(t, p)) : undefined) : {x:0,y:0};
+    // Тайл з увімкненою «лінією сортування» (2 точки): для порівняння з іншими обʼєктами береться СЕРЕДИНА відрізка.
+    // Проти персонажа y рахується окремо (pvBuildOrder). Тайли без лінії та тайли з кадрами різної ширини — як раніше.
+    if(t && t.sortLine && SortRules.lineActive(t) && !hasVariableFrames(t)){ var lw = pvLineWorld(p); if(lw) return SortRules.lineMidY(lw); }
+    return p.y + ga.y; // лінія сортування = Y точки привʼязки (pivot), як у Unity
+  }
+  // Геометрія малювання розміщення (ті самі числа, що в render()): pivot у світі, розмір, поворот/віддзеркалення/нахил
+  function pvPlacementGeom(p){
+    var b = placementBBox(p), bx = Math.round(b.x0), by = Math.round(b.y0);
+    return { pcx: bx + b.w * b.pv.x, pcy: by + b.h * b.pv.y, bw: b.w, bh: b.h, pvx: b.pv.x, pvy: b.pv.y,
+             rot: (p.rotation || 0) * Math.PI / 180, flipX: !!p.flipX, flipY: !!p.flipY, skewX: p.skewX || 0 };
+  }
+  // Відрізок A-B лінії сортування розміщення в світових координатах; null — лінії немає (вимкнена, або тайл із кадрами різної ширини)
+  function pvLineWorld(p){
+    var t = project.tiles[p.tileId];
+    if(!t || !SortRules.lineActive(t) || hasVariableFrames(t)) return null;
+    return SortRules.lineWorld(t.sortLine, pvPlacementGeom(p));
+  }
   var dcMemo = null, lvMemo = null;
   // Клас з тега: тег тайла, далі тег його папки (і батьківських папок). Жодних здогадок за назвою папки.
   function tileDrawClass(tileId){
@@ -105,7 +123,10 @@
     var items = [], n = 0;
     vis.forEach(function(p){
       if(p.group && inside[p.group] != null && (p.isRoof || pvFloorOf(p) > inside[p.group])) return; // сховано, як у грі
-      items.push(drawItem(p, n++));
+      var it = drawItem(p, n++);
+      var lw = pvLineWorld(p);                                   // лінія сортування (2 точки): проти персонажа — її висота в x ніг
+      if(lw) it.y = SortRules.lineYAt(lw, pvs.x);
+      items.push(it);
     });
     // Персонаж — звичайний СТОЯЧИЙ елемент свого рівня: лінія сортування = Y ніг. При повній рівності малюється після об'єктів.
     items.push({ p:PV_ACTOR, cls:SortRules.CLS.STAND, level:pvs.level, li:1e9, y:pvs.y, n:n });

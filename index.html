@@ -242,6 +242,14 @@
       <button type="button" class="pivot-preset" data-px="1" data-py="1">Низ-Право</button>
     </div>
     </div>
+    <!-- Лінія сортування (2 точки): замість однієї точки сортування — відрізок A-B. Точки тягнуться на карті, коли текстура поставлена.
+         Ховається для кадрів різної ширини (там сортування не чіпаємо). -->
+    <div id="sortLineSection" style="margin-top:10px;">
+      <label style="display:flex; align-items:center; gap:6px; font-size:12px;">
+        <input type="checkbox" id="sortLineEnabled"> Лінія сортування (2 точки)
+      </label>
+      <div style="font-size:11px; color:var(--dim); margin-top:2px; line-height:1.4;">Для довгих обʼєктів (стіни, мішки, техніка): персонаж сортується за висотою лінії в тому місці, де він стоїть. Без галочки — одна точка, як раніше. Точки A і B тягни на карті: тапни поставлену текстуру.</div>
+    </div>
     <!-- Живе прев'ю — СВІДОМО поза singlePivotSection (той ховається для кадрів різної ширини,
          бо в них немає ЄДИНОГО pivot на весь тайл). Раніше прев'ю сиділо ВСЕРЕДИНІ секції й тому
          зникало саме для анімацій із variableFrames (двері тощо) — просто тому, що батьківський
@@ -706,14 +714,14 @@ window.addEventListener('error', function(e){
 });
 </script>
 <script src="js/core.js?v=20261212b"></script>
-<script src="js/sort.js?v=20261212b"></script>
-<script src="js/floors.js?v=20261212b"></script>
+<script src="js/sort.js?v=20261214a"></script>
+<script src="js/floors.js?v=20261214a"></script>
 <script src="js/geometry.js?v=20261212b"></script>
 <script src="js/hotkeys.js?v=20261212b"></script>
 <script src="js/minimap.js?v=20261212b"></script>
-<script src="js/preview.js?v=20261212b"></script>
+<script src="js/preview.js?v=20261214a"></script>
 <script src="js/render.js?v=20261212b"></script>
-<script src="js/storage.js?v=20261212b"></script>
+<script src="js/storage.js?v=20261214a"></script>
 <script src="js/tools/autotile.js?v=20261212b"></script>
 <script src="js/tools/clipboard.js?v=20261212b"></script>
 <script src="js/tools/collision.js?v=20261212b"></script>
@@ -729,7 +737,7 @@ window.addEventListener('error', function(e){
 <script src="js/ui/layers.js?v=20261212b"></script>
 <script src="js/ui/menu.js?v=20261212b"></script>
 <script src="js/ui/panel-settings.js?v=20261212b"></script>
-<script src="js/ui/pivot-picker.js?v=20261212b"></script>
+<script src="js/ui/pivot-picker.js?v=20261214a"></script>
 <script src="js/ui/precise-place.js?v=20261212b"></script>
 <script src="js/ui/selection-actions.js?v=20261212b"></script>
 <script src="js/ui/selection-panel.js?v=20261212b"></script>
@@ -750,7 +758,7 @@ window.addEventListener('error', function(e){
 <script src="js/init/12-selection-actions.js?v=20261212b"></script>
 <script src="js/init/13-tile-library.js?v=20261212b"></script>
 <script src="js/init/14-pivot-picker.js?v=20261212b"></script>
-<script src="js/init/15-frame-mapper.js?v=20261212b"></script>
+<script src="js/init/15-frame-mapper.js?v=20261214a"></script>
 <script src="js/init/16-toolbar.js?v=20261212b"></script>
 <script src="js/init/17-import.js?v=20261212b"></script>
 <script src="js/init/18-storage.js?v=20261212b"></script>

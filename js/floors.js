@@ -121,15 +121,52 @@ function drawPivotMarker(ctx){
   ctx.setLineDash([]); ctx.fillStyle = '#e24b4a'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(m.x, m.y, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   ctx.restore();
+  // Лінія сортування (2 точки): відрізок A-B і дві крапки, що тягнуться (лише коли в тайлі увімкнена галочка)
+  var lw = pvLineWorld(p);
+  if(lw){
+    var sa = worldToScreen(lw.ax, lw.ay), sb = worldToScreen(lw.bx, lw.by);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(74,163,226,0.95)'; ctx.lineWidth = 2; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(sa.x, sa.y); ctx.lineTo(sb.x, sb.y); ctx.stroke();
+    [[sa, '#4aa3e2', 'A'], [sb, '#3fcf8e', 'B']].forEach(function(d){
+      ctx.fillStyle = d[1]; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(d[0].x, d[0].y, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#000'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(d[2], d[0].x, d[0].y + 0.5);
+    });
+    ctx.restore();
+  }
 }
 function pivotMarkerDown(e, r){
   if(!selected || selected.type !== 'placement') return false;
   var p = placementById(selected.id); if(!p || p.locked) return false;
   var tile = project.tiles[p.tileId]; if(!tile) return false;
-  var m = pivotMarkerScreen(p);
-  if(Math.hypot(e.clientX - r.left - m.x, e.clientY - r.top - m.y) > 20) return false;
+  var m = pivotMarkerScreen(p), mx = e.clientX - r.left, my = e.clientY - r.top;
+  var dPv = Math.hypot(mx - m.x, my - m.y), dA = Infinity, dB = Infinity;
+  var lw = pvLineWorld(p);                                          // лінія сортування: точки A і B (null — галочка вимкнена / тайл із кадрами)
+  if(lw){
+    var sa = worldToScreen(lw.ax, lw.ay), sb = worldToScreen(lw.bx, lw.by);
+    dA = Math.hypot(mx - sa.x, my - sa.y); dB = Math.hypot(mx - sb.x, my - sb.y);
+  }
+  if(Math.min(dPv, dA, dB) > 20) return false;
+  if(dA <= 20 && dA <= dB && dA <= dPv){ pushUndo(); pivotDrag = { id: p.id, pt: 'a' }; return true; } // найближча — та й тягнемо
+  if(dB <= 20 && dB < dA && dB <= dPv){ pushUndo(); pivotDrag = { id: p.id, pt: 'b' }; return true; }
   if(hasVariableFrames(tile)){ toast('Pivot кадрів — у редакторі кадрів'); return false; }
   pushUndo(); pivotDrag = { id: p.id }; return true;
+}
+// Перетяг точки A або B лінії сортування: світова точка -> частка зображення (обернено до render(): поворот, віддзеркалення, skew), прилипає до пікселя
+function sortLineMarkerMove(p, pt, w){
+  var tile = project.tiles[p.tileId]; if(!tile || !tile.sortLine) return;
+  var g = pvPlacementGeom(p), ox = w.x - g.pcx, oy = w.y - g.pcy, c = Math.cos(g.rot), s = Math.sin(g.rot);
+  var rx = c * ox + s * oy, ry = -s * ox + c * oy;
+  if(g.flipX) rx = -rx; if(g.flipY) ry = -ry;
+  var lx = rx - g.skewX * ry, ly = ry;
+  var iw = g.bw / (p.scaleX || 1), ih = g.bh / (p.scaleY || 1);
+  if(!(iw > 0) || !(ih > 0) || !(g.bw > 0) || !(g.bh > 0)) return;
+  var fx = Math.round((g.pvx + lx / g.bw) * iw) / iw, fy = Math.round((g.pvy + ly / g.bh) * ih) / ih;
+  if(tile.sortLine[pt + 'x'] === fx && tile.sortLine[pt + 'y'] === fy) return;
+  tile.sortLine[pt + 'x'] = fx; tile.sortLine[pt + 'y'] = fy;
+  placementsEpoch++;
 }
 // Зсув pivot тайла на (dpx, dpy) пікселів ЗОБРАЖЕННЯ. Точка привʼязки тайла зсувається на ті самі (dpx, dpy)
 // (tile.ancDx/ancDy), тож картинка лишається на місці І нові розміщення стають так само, як старі.
@@ -162,6 +199,7 @@ function applyPivotShift(tileId, dpx, dpy){
 function pivotMarkerMove(e, r){
   var p = pivotDrag && placementById(pivotDrag.id); if(!p) return;
   var tile = project.tiles[p.tileId]; if(!tile) return;
+  if(pivotDrag.pt){ sortLineMarkerMove(p, pivotDrag.pt, screenToWorld(e.clientX - r.left, e.clientY - r.top)); return; }
   var w = screenToWorld(e.clientX - r.left, e.clientY - r.top), ga = gridAnchorOffset(tile);
   var ox = w.x - (p.x + ga.x), oy = w.y - (p.y + ga.y);
   var rot = (p.rotation || 0) * Math.PI / 180, c = Math.cos(rot), s = Math.sin(rot);

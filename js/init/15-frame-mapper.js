@@ -229,6 +229,13 @@
       if(pendingAncX) tile.ancDx = pendingAncX; else delete tile.ancDx;
       if(pendingAncY) tile.ancDy = pendingAncY; else delete tile.ancDy;
       delete tile.anchor; // мігруємо зі старого boolean-прапорця на явний pivot
+      // Лінія сортування (2 точки). Тайл із кадрами різної ширини не чіпаємо взагалі.
+      if(!hasVariableFrames(tile)){
+        var slOn = document.getElementById('sortLineEnabled').checked;
+        if(slOn && !tile.sortLine){ // перше вмикання: A і B на рівні pivot, по краях зображення; далі тягнуться на карті
+          tile.sortLine = { on:true, ax:0, ay:pendingPivotY, bx:1, by:pendingPivotY };
+        } else if(tile.sortLine){ tile.sortLine.on = slOn; }
+      }
       var pbtn = paletteEl.querySelector('.tile-btn[data-id="'+renameTargetId+'"]');
       if(pbtn) updatePaletteBtnThumb(pbtn, tile);
       saveActiveProject();

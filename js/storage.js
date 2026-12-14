@@ -180,6 +180,9 @@
       if(typeof t.edgeAnchorT === 'number'){ tilesOut[id].edgeAnchorT = t.edgeAnchorT; }
       else if(t.gridAnchor){ tilesOut[id].gridAnchor = t.gridAnchor; }
       if(t.ancDx) tilesOut[id].ancDx = t.ancDx; if(t.ancDy) tilesOut[id].ancDy = t.ancDy;
+      if(t.sortLine && SortRules.lineNum(t.sortLine.ax) && SortRules.lineNum(t.sortLine.ay) && SortRules.lineNum(t.sortLine.bx) && SortRules.lineNum(t.sortLine.by)){ // лінія сортування (2 точки), частки зображення
+        tilesOut[id].sortLine = { on: !!t.sortLine.on, ax: t.sortLine.ax, ay: t.sortLine.ay, bx: t.sortLine.bx, by: t.sortLine.by };
+      }
     });
     // У файлі ЕКСПОРТУ кожне розміщення отримує свій РІВЕНЬ (рівень його шару) — гра не мусить знати шарів.
     // У збереження проєкту (noImages) це не пишемо: там рівень завжди береться з шару.
@@ -302,6 +305,9 @@
       if(typeof tl.edgeAnchorT === 'number'){ project.tiles[id].edgeAnchorT = tl.edgeAnchorT; }
       else if(tl.gridAnchor){ project.tiles[id].gridAnchor = tl.gridAnchor; }
       if(tl.ancDx) project.tiles[id].ancDx = tl.ancDx; if(tl.ancDy) project.tiles[id].ancDy = tl.ancDy;
+      if(tl.sortLine && SortRules.lineNum(tl.sortLine.ax) && SortRules.lineNum(tl.sortLine.ay) && SortRules.lineNum(tl.sortLine.bx) && SortRules.lineNum(tl.sortLine.by)){
+        project.tiles[id].sortLine = { on: !!tl.sortLine.on, ax: tl.sortLine.ax, ay: tl.sortLine.ay, bx: tl.sortLine.bx, by: tl.sortLine.by };
+      }
       var n = parseInt(id.replace('t',''))||0; if(n>maxTid) maxTid=n;
     });
     tileIdCounter = maxTid+1;
