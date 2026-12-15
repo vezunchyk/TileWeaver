@@ -157,7 +157,7 @@
   function sortY(W, p, clock){
     var t = W.tiles[p.tileId];
     var ga = t ? anchor(W, t, hasVariableFrames(t) ? frameAt(t, frameIndex(t, p, clock)) : undefined) : { x:0, y:0 };
-    // Тайл з увімкненою «лінією сортування» (2 точки): для порівняння з іншими обʼєктами — середина відрізка (проти персонажа див. drawOrder)
+    // Тайл з розрізом на 2 частини (2 точки сортування): для «цілого» розміщення — середина відрізка A-B (кожна частина окремо див. drawOrder)
     var lw = lineWorld(W, p);
     return lw ? S.lineMidY(lw) : p.y + ga.y;
   }
@@ -167,6 +167,11 @@
     if(!t || !S.lineActive(t) || hasVariableFrames(t)) return null;
     var d = drawParams(W, p, 0);
     return S.lineWorld(t.sortLine, { pcx:d.pcx, pcy:d.pcy, bw:d.bw, bh:d.bh, pvx:d.pvx, pvy:d.pvy, rot:d.rot, flipX:d.flipX, flipY:d.flipY, skewX:d.skewX });
+  }
+  // Картинка для малювання розміщення: для частини розрізу (p.sortPart 0/1) — маска цієї частини (null — не малювати), інакше сама img
+  function partImage(W, p, img){
+    var t = W.tiles[p.tileId];
+    return (p.sortPart === undefined || !t) ? img : S.partImage(t, img, p.sortPart);
   }
   function item(W, p, n, clock){
     var inf = layerInfo(W, p);
@@ -192,9 +197,12 @@
     var inside = actor ? insideGroups(W, actor) : {}, items = [], n = 0;
     list.forEach(function(p){
       if(actor && p.group && inside[p.group] != null && (p.isRoof || floorOf(p) > inside[p.group])) return; // верхні поверхи й дах сховано
-      var it = item(W, p, n++, clock);
-      if(actor){ var lw = lineWorld(W, p); if(lw) it.y = S.lineYAt(lw, actor.x); } // лінія сортування: проти персонажа — її висота в x ніг
-      items.push(it);
+      var it = item(W, p, n++, clock), lw = lineWorld(W, p);
+      if(!lw){ items.push(it); return; }
+      // Розріз на 2 частини: дві частини одного розміщення, кожна зі своїм фіксованим y (від персонажів не залежить).
+      // Це «обгортки» (читають усі поля p); клієнт малює пікселі частини через GameCore.partImage(W, p, img).
+      var ys = S.linePartYs(W.tiles[p.tileId].sortLine, lw);
+      for(var k = 0; k < 2; k++) items.push({ p:S.partWrap(p, k), cls:it.cls, level:it.level, li:it.li, y:ys[k], n:it.n });
     });
     if(actor) items.push({ p:ACTOR, cls:S.CLS.STAND, level:actor.level, li:1e9, y:actor.y, n:n });
     S.sortItems(items);
@@ -338,7 +346,7 @@
     diamondVertices: diamondVertices, pointOnDiamond: pointOnDiamond, tilePivot: tilePivot, anchor: anchor,
     box: box, officialBox: officialBox, drawParams: drawParams,
     tileClass: tileClass, placementClass: placementClass, isGround: isGround,
-    sortY: sortY, lineWorld: lineWorld, insideGroups: insideGroups, drawOrder: drawOrder,
+    sortY: sortY, lineWorld: lineWorld, partImage: partImage, insideGroups: insideGroups, drawOrder: drawOrder,
     fadeGroups: fadeGroups, fadeAlpha: fadeAlpha, fadeStep: fadeStep, FADE_ALPHA: FADE_ALPHA, FADE_MS: FADE_MS,
     pointInPoly: pointInPoly, shapeHas: shapeHas, frameCollWorld: frameCollWorld, colliders: colliders, blockedAt: blockedAt,
     moveTo: moveTo, updateLevelByZones: updateLevelByZones, step: step, actorScreenY: actorScreenY

@@ -121,14 +121,21 @@ function drawPivotMarker(ctx){
   ctx.setLineDash([]); ctx.fillStyle = '#e24b4a'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(m.x, m.y, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   ctx.restore();
-  // Лінія сортування (2 точки): відрізок A-B і дві крапки, що тягнуться (лише коли в тайлі увімкнена галочка)
+  // Розріз на 2 частини: лінія розрізу (пунктир), точки A і B (кожна — для своєї частини) і, якщо є крок, точка S
   var lw = pvLineWorld(p);
   if(lw){
+    var tl = project.tiles[p.tileId], sl = tl.sortLine, g = pvPlacementGeom(p);
+    var fwPx = g.bw / (p.scaleX || 1), fhPx = g.bh / (p.scaleY || 1);
+    var cut = SortRules.lineCutPath(sl, fwPx, fhPx).map(function(q){ var w = SortRules.linePointWorld(g, q[0], q[1]); return worldToScreen(w.x, w.y); });
     var sa = worldToScreen(lw.ax, lw.ay), sb = worldToScreen(lw.bx, lw.by);
     ctx.save();
-    ctx.strokeStyle = 'rgba(74,163,226,0.95)'; ctx.lineWidth = 2; ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(255,170,40,0.95)'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+    ctx.beginPath(); cut.forEach(function(q, i){ i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.stroke();
+    ctx.setLineDash([]); ctx.strokeStyle = 'rgba(74,163,226,0.55)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(sa.x, sa.y); ctx.lineTo(sb.x, sb.y); ctx.stroke();
-    [[sa, '#4aa3e2', 'A'], [sb, '#3fcf8e', 'B']].forEach(function(d){
+    var dots = [[sa, '#4aa3e2', 'A'], [sb, '#3fcf8e', 'B']];
+    if(SortRules.lineStepped(sl)){ var sw = SortRules.linePointWorld(g, sl.sx, sl.sy), ss = worldToScreen(sw.x, sw.y); dots.push([ss, '#ffaa28', 'S']); }
+    dots.forEach(function(d){
       ctx.fillStyle = d[1]; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(d[0].x, d[0].y, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#000'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -142,19 +149,19 @@ function pivotMarkerDown(e, r){
   var p = placementById(selected.id); if(!p || p.locked) return false;
   var tile = project.tiles[p.tileId]; if(!tile) return false;
   var m = pivotMarkerScreen(p), mx = e.clientX - r.left, my = e.clientY - r.top;
-  var dPv = Math.hypot(mx - m.x, my - m.y), dA = Infinity, dB = Infinity;
-  var lw = pvLineWorld(p);                                          // лінія сортування: точки A і B (null — галочка вимкнена / тайл із кадрами)
+  var best = 'pv', bestD = Math.hypot(mx - m.x, my - m.y);
+  var lw = pvLineWorld(p);                                          // розріз на 2 частини: точки A, B і (якщо є крок) S; null — розрізу немає
   if(lw){
-    var sa = worldToScreen(lw.ax, lw.ay), sb = worldToScreen(lw.bx, lw.by);
-    dA = Math.hypot(mx - sa.x, my - sa.y); dB = Math.hypot(mx - sb.x, my - sb.y);
+    var sl = tile.sortLine, g = pvPlacementGeom(p), cands = [['a', worldToScreen(lw.ax, lw.ay)], ['b', worldToScreen(lw.bx, lw.by)]];
+    if(SortRules.lineStepped(sl)){ var sw = SortRules.linePointWorld(g, sl.sx, sl.sy); cands.push(['s', worldToScreen(sw.x, sw.y)]); }
+    cands.forEach(function(c){ var d = Math.hypot(mx - c[1].x, my - c[1].y); if(d < bestD || (best === 'pv' && d <= bestD)){ best = c[0]; bestD = d; } });
   }
-  if(Math.min(dPv, dA, dB) > 20) return false;
-  if(dA <= 20 && dA <= dB && dA <= dPv){ pushUndo(); pivotDrag = { id: p.id, pt: 'a' }; return true; } // найближча — та й тягнемо
-  if(dB <= 20 && dB < dA && dB <= dPv){ pushUndo(); pivotDrag = { id: p.id, pt: 'b' }; return true; }
+  if(bestD > 20) return false;
+  if(best !== 'pv'){ pushUndo(); pivotDrag = { id: p.id, pt: best }; return true; } // найближча точка — ту й тягнемо
   if(hasVariableFrames(tile)){ toast('Pivot кадрів — у редакторі кадрів'); return false; }
   pushUndo(); pivotDrag = { id: p.id }; return true;
 }
-// Перетяг точки A або B лінії сортування: світова точка -> частка зображення (обернено до render(): поворот, віддзеркалення, skew), прилипає до пікселя
+// Перетяг точки A, B або S (крок розрізу): світова точка -> частка зображення (обернено до render(): поворот, віддзеркалення, skew), прилипає до пікселя
 function sortLineMarkerMove(p, pt, w){
   var tile = project.tiles[p.tileId]; if(!tile || !tile.sortLine) return;
   var g = pvPlacementGeom(p), ox = w.x - g.pcx, oy = w.y - g.pcy, c = Math.cos(g.rot), s = Math.sin(g.rot);
@@ -164,6 +171,7 @@ function sortLineMarkerMove(p, pt, w){
   var iw = g.bw / (p.scaleX || 1), ih = g.bh / (p.scaleY || 1);
   if(!(iw > 0) || !(ih > 0) || !(g.bw > 0) || !(g.bh > 0)) return;
   var fx = Math.round((g.pvx + lx / g.bw) * iw) / iw, fy = Math.round((g.pvy + ly / g.bh) * ih) / ih;
+  if(pt === 's'){ fx = Math.max(0, Math.min(1, fx)); fy = Math.max(0, Math.min(1, fy)); } // точка кроку S — лише в межах картинки
   if(tile.sortLine[pt + 'x'] === fx && tile.sortLine[pt + 'y'] === fy) return;
   tile.sortLine[pt + 'x'] = fx; tile.sortLine[pt + 'y'] = fy;
   placementsEpoch++;

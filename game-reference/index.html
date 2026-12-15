@@ -78,6 +78,7 @@ function draw(){
   order.forEach(function(p){
     if(p === GameCore.ACTOR){ drawActor(); return; }
     var im = imgs[p.tileId]; if(!im) return;
+    im = GameCore.partImage(W, p, im); if(!im) return;       // розріз на 2 частини: малюємо пікселі своєї частини
     var d = GameCore.drawParams(W, p);
     var fa = fadeOf(p); if(fa !== 1) ctx.globalAlpha = fa;
     if(d.transformed){

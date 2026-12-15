@@ -186,6 +186,8 @@
         pvx = td.pvx; pvy = td.pvy;
       }
       var bx = Math.round(bx0) - worldX0, by = Math.round(by0) - worldY0;
+      var srcImg = tile.img; // розріз на 2 частини: sortPart 0/1 — малюємо лише пікселі своєї частини (маска з SortRules.partImage)
+      if(p.sortPart !== undefined){ srcImg = SortRules.partImage(tile, tile.img, p.sortPart); if(!srcImg) return; }
       var ha = getHouseAlpha(p);
       if(pvs.on && ha !== 0) ha *= pvFadeAlpha(p); // «Перегляд»: персонаж за будинком — верхні поверхи прозоріють
       if(rot || p.flipX || p.flipY || skewX){
@@ -198,12 +200,12 @@
         if(rot) offCtx.rotate(rot);
         offCtx.scale(p.flipX?-1:1, p.flipY?-1:1);
         if(skewX) offCtx.transform(1,0, skewX,1, 0,0);
-        offCtx.drawImage(tile.img, sx, 0, frameW, frameH, -bw*pvx, -bh*pvy, bw, bh);
+        offCtx.drawImage(srcImg, sx, 0, frameW, frameH, -bw*pvx, -bh*pvy, bw, bh);
         offCtx.restore();
       } else {
         // Звичайний тайл (майже всі): без save/restore — вони найдорожчі при десятках тисяч тайлів.
         if(ha !== 1) offCtx.globalAlpha = ha;
-        offCtx.drawImage(tile.img, sx, 0, frameW, frameH, bx, by, bw, bh);
+        offCtx.drawImage(srcImg, sx, 0, frameW, frameH, bx, by, bw, bh);
         if(ha !== 1) offCtx.globalAlpha = 1;
       }
     });

@@ -195,6 +195,9 @@
     fmPrevResizeCanvas(); updateFmPlacementPreview();
   });
 
+  document.getElementById('sortLineEnabled').addEventListener('change', function(){
+    document.getElementById('sortStepBox').style.display = this.checked ? 'block' : 'none';
+  });
   document.getElementById('renameOk').addEventListener('click', function(){
     if(renameTargetId){
       var tile = project.tiles[renameTargetId];
@@ -229,12 +232,18 @@
       if(pendingAncX) tile.ancDx = pendingAncX; else delete tile.ancDx;
       if(pendingAncY) tile.ancDy = pendingAncY; else delete tile.ancDy;
       delete tile.anchor; // мігруємо зі старого boolean-прапорця на явний pivot
-      // Лінія сортування (2 точки). Тайл із кадрами різної ширини не чіпаємо взагалі.
+      // Розріз на 2 частини (2 точки сортування). Тайл із кадрами різної ширини не чіпаємо взагалі.
       if(!hasVariableFrames(tile)){
         var slOn = document.getElementById('sortLineEnabled').checked;
-        if(slOn && !tile.sortLine){ // перше вмикання: A і B на рівні pivot, по краях зображення; далі тягнуться на карті
-          tile.sortLine = { on:true, ax:0, ay:pendingPivotY, bx:1, by:pendingPivotY };
+        if(slOn && !tile.sortLine){ // перше вмикання: A і B на рівні pivot, на чвертях ширини; далі тягнуться на карті
+          tile.sortLine = { on:true, ax:0.25, ay:pendingPivotY, bx:0.75, by:pendingPivotY };
         } else if(tile.sortLine){ tile.sortLine.on = slOn; }
+        if(tile.sortLine && slOn){
+          var stOn = document.getElementById('sortStepEnabled').checked;
+          tile.sortLine.sd = document.getElementById('sortStepDir').value === 'r' ? 'r' : 'l';
+          if(stOn && !SortRules.lineNum(tile.sortLine.sx)){ tile.sortLine.sx = (tile.sortLine.ax + tile.sortLine.bx) / 2; tile.sortLine.sy = 0.5; } // перше вмикання кроку: S посередині
+          tile.sortLine.step = stOn;
+        }
       }
       var pbtn = paletteEl.querySelector('.tile-btn[data-id="'+renameTargetId+'"]');
       if(pbtn) updatePaletteBtnThumb(pbtn, tile);

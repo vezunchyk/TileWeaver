@@ -364,6 +364,9 @@
     }
     pendingAncX = tile.ancDx || 0; pendingAncY = tile.ancDy || 0;
     document.getElementById('sortLineEnabled').checked = !!(tile.sortLine && tile.sortLine.on);
+    document.getElementById('sortStepEnabled').checked = !!(tile.sortLine && SortRules.lineStepped(tile.sortLine));
+    document.getElementById('sortStepDir').value = (tile.sortLine && tile.sortLine.sd === 'r') ? 'r' : 'l';
+    document.getElementById('sortStepBox').style.display = document.getElementById('sortLineEnabled').checked ? 'block' : 'none';
     renderEdgeAnchorSvg();
     pivotPickerImg.src = tile.dataURL;
     pivotPickerImg.onload = updatePivotDot;

@@ -6,8 +6,8 @@
   function pvFloorOf(p){ return p.isRoof ? 1000 : ((p.floor >= 1) ? Math.min(15, Math.floor(p.floor)) : 1); }
   function pvSy(p){
     var t = project.tiles[p.tileId], ga = t ? gridAnchorOffset(t, hasVariableFrames(t) ? tileFrameAt(t, getAnimFrameIndex(t, p)) : undefined) : {x:0,y:0};
-    // Тайл з увімкненою «лінією сортування» (2 точки): для порівняння з іншими обʼєктами береться СЕРЕДИНА відрізка.
-    // Проти персонажа y рахується окремо (pvBuildOrder). Тайли без лінії та тайли з кадрами різної ширини — як раніше.
+    // Тайл з увімкненим розрізом на 2 частини (2 точки сортування): для вибору/порівняння «цілого» розміщення береться середина A-B;
+    // під час малювання кожна частина сортується окремо зі своїм y (див. pvPushItems). Без розрізу та з кадрами різної ширини — як раніше.
     if(t && t.sortLine && SortRules.lineActive(t) && !hasVariableFrames(t)){ var lw = pvLineWorld(p); if(lw) return SortRules.lineMidY(lw); }
     return p.y + ga.y; // лінія сортування = Y точки привʼязки (pivot), як у Unity
   }
@@ -56,6 +56,13 @@
   }
   function pvLevelOf(p){ return layerInfoOf(p.layerId).level; }
   function drawItem(p, n){ var inf = layerInfoOf(p.layerId); return { p:p, cls:drawClass(p), level:inf.level, li:inf.li, y:pvSy(p), n:n }; }
+  // Додає в items елемент сортування розміщення; тайл з розрізом на 2 частини дає ДВА елементи (ліва/права частина) зі своїм y кожен
+  function pvPushItems(items, p, n){
+    var lw = pvLineWorld(p), it = drawItem(p, n);
+    if(!lw){ items.push(it); return; }
+    var ys = SortRules.linePartYs(project.tiles[p.tileId].sortLine, lw);
+    for(var k = 0; k < 2; k++) items.push({ p:SortRules.partWrap(p, k), cls:it.cls, level:it.level, li:it.li, y:ys[k], n:n });
+  }
   function drawSortBegin(){
     dcMemo = new Map(); lvMemo = new Map();
     (project.layers || []).forEach(function(l, i){ if(!lvMemo.has(l.id)) lvMemo.set(l.id, { level: SortRules.layerLevel(l), li: i }); });
@@ -63,7 +70,7 @@
   function drawSortEnd(){ dcMemo = null; lvMemo = null; }
   function sortPlacements(list){
     drawSortBegin();
-    var items = list.map(function(p, i){ return drawItem(p, i); });
+    var items = []; list.forEach(function(p, i){ pvPushItems(items, p, i); });
     SortRules.sortItems(items);
     drawSortEnd();
     return items.map(function(it){ return it.p; });
@@ -123,10 +130,7 @@
     var items = [], n = 0;
     vis.forEach(function(p){
       if(p.group && inside[p.group] != null && (p.isRoof || pvFloorOf(p) > inside[p.group])) return; // сховано, як у грі
-      var it = drawItem(p, n++);
-      var lw = pvLineWorld(p);                                   // лінія сортування (2 точки): проти персонажа — її висота в x ніг
-      if(lw) it.y = SortRules.lineYAt(lw, pvs.x);
-      items.push(it);
+      pvPushItems(items, p, n++);                                // тайл з розрізом на 2 частини дає два елементи
     });
     // Персонаж — звичайний СТОЯЧИЙ елемент свого рівня: лінія сортування = Y ніг. При повній рівності малюється після об'єктів.
     items.push({ p:PV_ACTOR, cls:SortRules.CLS.STAND, level:pvs.level, li:1e9, y:pvs.y, n:n });
