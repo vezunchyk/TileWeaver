@@ -133,6 +133,12 @@ function drawPivotMarker(ctx){
     ctx.beginPath(); cut.forEach(function(q, i){ i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.stroke();
     ctx.setLineDash([]); ctx.strokeStyle = 'rgba(74,163,226,0.55)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(sa.x, sa.y); ctx.lineTo(sb.x, sb.y); ctx.stroke();
+    // Горизонталі сортування від A і B (як червона від pivot): показують Y, за яким сортується своя частина
+    [[sa, 'rgba(74,163,226,0.9)'], [sb, 'rgba(63,207,142,0.9)']].forEach(function(d){
+      ctx.strokeStyle = d[1]; ctx.lineWidth = 1; ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.moveTo(Math.min(s0.x, d[0].x - 30), d[0].y); ctx.lineTo(Math.max(s1.x, d[0].x + 30), d[0].y); ctx.stroke();
+    });
+    ctx.setLineDash([]);
     var dots = [[sa, '#4aa3e2', 'A'], [sb, '#3fcf8e', 'B']];
     if(SortRules.lineStepped(sl)){ var sw = SortRules.linePointWorld(g, sl.sx, sl.sy), ss = worldToScreen(sw.x, sw.y); dots.push([ss, '#ffaa28', 'S']); }
     dots.forEach(function(d){
