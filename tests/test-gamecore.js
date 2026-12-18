@@ -72,9 +72,34 @@ st={x:0,y:-90,level:1,zone:null}; G.step(W,st,0,100);
 eq('колізія іншого рівня не діє',st.y,100);
 st={x:0,y:0,level:0,zone:null}; G.step(W,st,0,60);
 eq('усередині колізії можна вийти',st.y,60);
-// переходи: ПАРНІ зони «0 -> 1» і впритик «1 -> 0»
+// переходи: ПРОСТЕ правило — зона має level і toLevel; щойно персонаж рівня зони заходить у неї, його рівень стає toLevel.
+// Страховка: після переходу зони мовчать, поки не вийшов з УСІХ зон (інакше накладені зони «0 -> 1» і «1 -> 0» гойдали б рівень).
 W=mk({collisions:[{id:'A',shape:'rect',x0:-20,y0:0,x1:20,y1:40,type:'floorTransition',level:0,toLevel:1},{id:'B',shape:'rect',x0:-20,y0:30,x1:20,y1:100,type:'floorTransition',level:1,toLevel:0}]});
 st={x:0,y:-10,level:0,zone:null}; const path=[-10,10,25,35,50,80,120,90,60,35,20,10,-10].map(y=>{G.step(W,st,0,y);return st.level;});
-eq('вгору і вниз сходами',path,[0,0,0,0,1,1,1,1,1,1,0,0,0]);
-st={x:0,y:-10,level:0,zone:null}; eq('зайшов і повернувся — рівень лишився',[-10,10,20,10,-10].map(y=>{G.step(W,st,0,y);return st.level;}),[0,0,0,0,0]);
+eq('сходи з накладеними зонами: вгору — одразу при вході в «0 -> 1», вниз — при вході в «1 -> 0», без гойдання',path,[0,1,1,1,1,1,1,0,0,0,0,0,0]);
+st={x:0,y:-10,level:0,zone:null}; eq('зайшов у зону й вийшов назад — рівень уже змінився (як написано в зоні)',[-10,10,20,10,-10].map(y=>{G.step(W,st,0,y);return st.level;}),[0,1,1,1,1]);
+// одна зона без пари працює сама: «рівень 1 -> веде на 2»
+W=mk({collisions:[{id:'Z',shape:'rect',x0:-20,y0:0,x1:20,y1:40,type:'floorTransition',level:1,toLevel:2}]});
+st={x:0,y:-10,level:1,zone:null}; eq('одна зона «1 -> 2» без пари: зайшов — рівень 2',[-10,10,30,60].map(y=>{G.step(W,st,0,y);return st.level;}),[1,2,2,2]);
+st={x:0,y:-10,level:0,zone:null}; eq('персонаж іншого рівня зону не чіпає',[-10,10,30].map(y=>{G.step(W,st,0,y);return st.level;}),[0,0,0]);
+// «веде на» = свій рівень — нічого не робить
+W=mk({collisions:[{id:'Z',shape:'rect',x0:-20,y0:0,x1:20,y1:40,type:'floorTransition',level:1,toLevel:1}]});
+st={x:0,y:-10,level:1,zone:null}; eq('зона «1 -> 1» нічого не змінює',[-10,10,30].map(y=>{G.step(W,st,0,y);return st.level;}),[1,1,1]);
+// вежа: 4 окремі зони 1->2, 2->1, 2->3, 3->2 (кожна окремо, не впритик)
+W=mk({collisions:[
+  {id:'t12',shape:'rect',x0:-20,y0:100,x1:20,y1:120,type:'floorTransition',level:1,toLevel:2},
+  {id:'t21',shape:'rect',x0:-20,y0:0,x1:20,y1:20,type:'floorTransition',level:2,toLevel:1},
+  {id:'t23',shape:'rect',x0:-20,y0:200,x1:20,y1:220,type:'floorTransition',level:2,toLevel:3},
+  {id:'t32',shape:'rect',x0:-20,y0:100,x1:20,y1:120,type:'floorTransition',level:3,toLevel:2}]});
+st={x:0,y:-40,level:1,zone:null}; const up=[-40,110,150,210,260].map(y=>{G.step(W,st,0,y);return st.level;});
+eq('вежа вгору: 1 -> 2 -> 3',up,[1,2,2,3,3]);
+const dn=[260,110,60,10,-40].map(y=>{G.step(W,st,0,y);return st.level;});
+eq('вежа вниз: 3 -> 2 -> 1',dn,[3,2,2,1,1]);
+// ланцюг зон, що накладаються (як у вежі): «1 -> 2» накладається на «2 -> 3» — вгору проходить без зупинок
+W=mk({collisions:[
+  {id:'u12',shape:'rect',x0:-20,y0:0,x1:20,y1:60,type:'floorTransition',level:1,toLevel:2},
+  {id:'u23',shape:'rect',x0:-20,y0:40,x1:20,y1:120,type:'floorTransition',level:2,toLevel:3},
+  {id:'u32',shape:'rect',x0:-20,y0:100,x1:20,y1:180,type:'floorTransition',level:3,toLevel:2}]});
+st={x:0,y:-20,level:1,zone:null}; eq('накладені зони вгору: 1 -> 2 -> 3, зворотна «3 -> 2» не гойдає',[-20,10,50,90,110,140,200].map(y=>{G.step(W,st,0,y);return st.level;}),[1,2,3,3,3,3,3]);
+st={x:0,y:200,level:3,zone:null}; eq('накладені зони: з верхньої зони «3 -> 2» вниз',[200,140,110,50,10,-20].map(y=>{G.step(W,st,0,y);return st.level;}),[3,2,2,2,2,2]);
 console.log(fails?'FAILS: '+fails:'ALL PASS'); process.exit(fails?1:0);
