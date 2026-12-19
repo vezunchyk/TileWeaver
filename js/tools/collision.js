@@ -300,7 +300,7 @@
     } else if(c.type==='floorTransition'){
       var g2 = prompt(t('promptGroupHouse'), c.group||'');
       if(g2!==null) c.group = g2;
-      var tl = prompt('На який РІВЕНЬ веде цей перехід (число, може бути від\'ємним). Спрацьовує, щойно персонаж рівня зони заходить у неї:', (c.toLevel!=null?c.toLevel:(c.level||0)+1));
+      var tl = prompt('На який РІВЕНЬ веде цей перехід (число, може бути від\'ємним). Парна зона впритик має вести назад:', (c.toLevel!=null?c.toLevel:(c.level||0)+1));
       if(tl!==null){ var tln=parseInt(tl); if(!isNaN(tln)) c.toLevel = tln; }
     }
   }
