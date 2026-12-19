@@ -202,30 +202,25 @@
     return false;
   }
   // Переміщення персонажа до (tx, ty): дрібними кроками; упирається в колізію й ковзає вздовж неї. Якщо вже стоїть усередині колізії — може вільно вийти.
-  // Переходи між рівнями (колізії типу floorTransition) — ПАРНІ зони, працюють разом із галочкою «Колізії».
-  // Зона має свій рівень (level) і рівень, куди веде (toLevel). Пара: зона «1 → 2» і впритик до неї зона «2 → 1».
-  // Поки персонаж у зоні СВОГО рівня — він лишається на ньому. Коли виходить із неї в парну зону
-  // (рівень зони = toLevel попередньої, а її toLevel = його поточний рівень) — міняє рівень. Вийшов у нікуди — рівень не змінюється.
+  // Переходи між рівнями (колізії типу floorTransition) працюють разом із галочкою «Колізії» і ПРОСТО: зона має рівень (level) і
+  // «веде на» (toLevel). Щойно персонаж рівня зони заходить у неї — його рівень стає toLevel. Жодних пар і перевірок напрямку.
+  // Єдина страховка від «пінг-понгу» на зонах, що накладаються: після переходу зона, яка веде ЗВІДКИ він щойно прийшов
+  // (toLevel = попередній рівень), мовчить, поки персонаж не вийде з УСІХ зон переходу. Далі вгору/вбік по ланцюгу зон — вільно.
   function pvRefreshFloorBtn(){ var fb = document.getElementById('pvFloorBtn'); if(fb) fb.textContent = 'Рівень ' + pvs.level; }
   function pvUpdateFloorByZones(){
     var zs = project.collisions.filter(function(z){ return z.type === 'floorTransition' && z.toLevel != null; });
     if(!zs.length){ pvs.zone = null; return; }
-    function own(){
-      for(var i = 0; i < zs.length; i++){ var z = zs[i]; if((z.level || 0) === pvs.level && pvShapeHas(z, pvs.x, pvs.y)) return z; }
-      return null;
+    if(pvs.zone){                                      // є «слід» останнього переходу: стираємо, коли вийшов з усіх зон
+      var inside = false;
+      for(var k = 0; k < zs.length; k++) if(pvShapeHas(zs[k], pvs.x, pvs.y)){ inside = true; break; }
+      if(!inside) pvs.zone = null;
     }
-    var o = own();
-    if(o){ pvs.zone = o.id; return; }
-    if(!pvs.zone) return;
-    var prev = zs.find(function(z){ return z.id === pvs.zone; });
-    pvs.zone = null;                                   // щойно вийшов зі своєї зони
     for(var i = 0; i < zs.length; i++){
       var z = zs[i];
-      if(z.toLevel === pvs.level && (z.level || 0) !== pvs.level && (!prev || (z.level || 0) === prev.toLevel) && pvShapeHas(z, pvs.x, pvs.y)){
-        pvs.level = z.level || 0; pvRefreshFloorBtn();
-        var o2 = own(); pvs.zone = o2 ? o2.id : null;
-        return;
-      }
+      if((z.level || 0) !== pvs.level || z.toLevel === pvs.level || !pvShapeHas(z, pvs.x, pvs.y)) continue;
+      if(pvs.zone && z.toLevel === pvs.zoneFrom) continue;     // зворотний перехід одразу після переходу — не спрацьовує
+      pvs.zoneFrom = pvs.level; pvs.level = z.toLevel; pvs.zone = z.id; pvRefreshFloorBtn();
+      return;
     }
   }
   function pvMoveTo(tx, ty){ pvMoveToRaw(tx, ty); if(pvs.collide) pvUpdateFloorByZones(); }
