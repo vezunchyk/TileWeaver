@@ -154,6 +154,7 @@
     }
     var drawList;
     perfLastVisible = sorted.length;
+    if(shOverlays.length){ var ovIds = {}; sorted.forEach(function(vp){ ovIds[vp.id] = 1; }); var ovs = visibleOverlays(ovIds); if(ovs) ovs.forEach(function(o){ sorted.push(o); }); } // тінь на приймачах — одразу після них у порядку малювання
     if(pvs.on){ drawList = pvBuildOrder(sorted); } else { drawList = sortPlacements(sorted); }
     if(project.gridOver === false) drawGrid(); // під текстурами
     drawList.forEach(function(p){

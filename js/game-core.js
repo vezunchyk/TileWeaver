@@ -145,6 +145,7 @@
     return res < 0 ? S.CLS.STAND : res;
   }
   function placementClass(W, p){
+    if(p.shadowOn !== undefined) return p.shadowCls; // тінь на сусідньому обʼєкті: клас приймача
     if(p.shadowOf) return S.CLS.SHADOW;
     var c = S.classFromTag(p.tag);
     return c >= 0 ? c : tileClass(W, p.tileId);
@@ -155,6 +156,7 @@
   // ---------- порядок малювання ----------
   // Лінія сортування = Y точки прив'язки ПОКАЗАНОГО кадру (у кожного кадру своя прив'язка до ромба); clock — як у drawParams/frameIndex
   function sortY(W, p, clock){
+    if(p.shadowOn !== undefined) return p.shadowY; // одразу після приймача (його лінія +0.01)
     var t = W.tiles[p.tileId];
     var ga = t ? anchor(W, t, hasVariableFrames(t) ? frameAt(t, frameIndex(t, p, clock)) : undefined) : { x:0, y:0 };
     // Тайл з розрізом на 2 частини (2 точки сортування): для «цілого» розміщення — середина відрізка A-B (кожна частина окремо див. drawOrder)

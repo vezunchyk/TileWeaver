@@ -43,6 +43,7 @@
     return res;
   }
   function drawClass(p){
+    if(p.shadowOn !== undefined) return p.shadowCls; // накладка тіні на приймачі: клас приймача
     if(p.shadowOf) return SortRules.CLS.SHADOW;
     var c = SortRules.classFromTag(p.tag);
     return c >= 0 ? c : tileDrawClass(p.tileId);
@@ -57,7 +58,7 @@
   // Рівень тіні береться з підлоги під нею (shLevels, див. updateShadowLevels), а не з шару; нема запису — рівень шару
   function shLevelOf(p, d){ if(!p.shadowOf || typeof shLevels === 'undefined' || !shLevels) return d; var v = shLevels.get(p.id); return v === undefined ? d : v; }
   function pvLevelOf(p){ return shLevelOf(p, layerInfoOf(p.layerId).level); }
-  function drawItem(p, n){ var inf = layerInfoOf(p.layerId); return { p:p, cls:drawClass(p), level:shLevelOf(p, inf.level), li:inf.li, y:pvSy(p), n:n }; }
+  function drawItem(p, n){ var inf = layerInfoOf(p.layerId); return { p:p, cls:drawClass(p), level:shLevelOf(p, inf.level), li:inf.li, y:(p.shadowOn !== undefined ? p.shadowY : pvSy(p)), n:n }; }
   // Додає в items елемент сортування розміщення; тайл з розрізом на 2 частини дає ДВА елементи (ліва/права частина) зі своїм y кожен
   function pvPushItems(items, p, n){
     var lw = pvLineWorld(p), it = drawItem(p, n);

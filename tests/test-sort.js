@@ -65,4 +65,12 @@ eq('тінь з рівнем поверхні 0 — ПІД персонажем,
 eq('звичайне сортування теж бере рівень поверхні: тінь під стоячим рівня 0',S(treeShadow.concat(P('x','wall',5))),'shad < x < tree');
 ctx.shLevels.set('shad',1);
 eq('рівень поверхні 1 (тінь у кімнаті) — над персонажем рівня 0, як і решта рівня 1',names(ctx.pvBuildOrder(treeShadow)),'ACTOR < shad < tree');
+// ---- тінь на сусідньому обʼєкті (накладка): клас і лінія приймача, +0.01 ----
+ctx.project.layers=[{id:'A',level:0},{id:'H',level:2}]; ctx.project.placements=[]; ctx.shLevels=new Map();
+const OV=(id,rcv,cls,y,o={})=>P(id,'sh',0,Object.assign({shadowOn:rcv,shadowCls:cls,shadowY:y},o));
+eq('накладка: одразу після приймача, перед тим, хто стоїть попереду',S([P('front','tree',300),OV('ov','rcv',2,200.01),P('rcv','tree',200),P('back','tree',100)]),'back < rcv < ov < front');
+eq('накладка на приймачі вищого рівня шару — теж над ним (рівень береться з шару)',S([P('rcv','tree',50,{layerId:'H'}),OV('ov','rcv',2,50.01,{layerId:'H'}),P('low','tree',900)]),'low < rcv < ov');
+eq('накладка не перетворюється на тінь підлоги (клас не SHADOW)',S([P('g','floorT',900),OV('ov','rcv',2,10.01),P('rcv','tree',10)]),'g < rcv < ov');
+mk(0,0,101);
+eq('персонаж попереду приймача малюється ПІСЛЯ накладки, позаду — ДО приймача',names(ctx.pvBuildOrder([P('rcv','tree',100),OV('ov','rcv',2,100.01)]))+' | '+names(ctx.pvBuildOrder([P('rcv','tree',200),OV('ov','rcv',2,200.01)])),'rcv < ov < ACTOR | ACTOR < rcv < ov');
 console.log(fails?('FAILS: '+fails):'ALL PASS'); process.exit(fails?1:0);

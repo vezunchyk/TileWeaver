@@ -167,9 +167,11 @@
   // noImages=true — для збереження в IndexedDB: картинки тайлів пишуться окремо (див. flushSaveActiveProject).
   // Для ЕКСПОРТУ у файл викликається без параметра — формат файлу той самий, що й раніше (з dataURL).
   function serializeProject(noImages){
+    if(!noImages){ syncShadows(); syncShadowOverlays(true); } // експорт: тінь на обʼєктах має бути готова ДО збирання тайлів
     var tilesOut = {};
     Object.keys(project.tiles).forEach(function(id){
       var t = project.tiles[id];
+      if(noImages && t.derived) return; // похідні тайли (тінь на обʼєкті) у збереження проєкту не йдуть — перебудовуються
       tilesOut[id] = noImages ? { name: t.name, folderId: t.folderId } : { name: t.name, dataURL: t.dataURL, folderId: t.folderId };
       if(t.autoShadow) tilesOut[id].autoShadow = true;
       if(t.tag) tilesOut[id].tag = t.tag;
@@ -192,6 +194,7 @@
       var lvById = {}; (project.layers || []).forEach(function(l){ lvById[l.id] = SortRules.layerLevel(l); });
       refreshShadowLevels(); // рівень тіні = рівень підлоги під нею
       placementsOut = project.placements.map(function(p){ var q = Object.assign({}, p); q.level = (p.shadowOf && shLevels.has(p.id)) ? shLevels.get(p.id) : (lvById[p.layerId] || 0); return q; });
+      placementsOut = placementsOut.concat(overlaysForExport(lvById)); // тінь на сусідніх обʼєктах: готові накладки
     }
     var outData = { version:6, id:project.id, name:project.name, gridType:project.gridType, cellSize:project.cellSize, gridOver:project.gridOver!==false, lightDir:project.lightDir||'se', gridColor:project.gridColor||'#5a6446',
       tiles:tilesOut, placements:placementsOut, collisions:project.collisions, areas:project.areas||[], spawns:project.spawns,
@@ -232,6 +235,7 @@
     var savedImgs = imgSavedByProject[savedId] || (imgSavedByProject[savedId] = {});
     var puts = [], dels = [];
     Object.keys(project.tiles).forEach(function(tid){
+      if(project.tiles[tid].derived) return;
       var du = project.tiles[tid].dataURL;
       if(typeof du === 'string' && savedImgs[tid] !== du) puts.push([imgKey(savedId, tid), du, tid]);
     });

@@ -189,7 +189,7 @@
       arr.forEach(function(p){ m0[p.id] = p; if(p.shadowOf) sh0.push(p); });
       shCache = { arr:arr, len:arr.length, epoch:placementsEpoch, map:m0, shadows:sh0 };
     }
-    if(!shCache.shadows.length) return;
+    if(!shCache.shadows.length){ if(shOverlays.length) syncShadowOverlays(false); return; }
     var map = shCache.map, shadows = shCache.shadows;
     var orphan = shadows.some(function(p){ return !map[p.shadowOf]; });
     if(orphan){
@@ -218,6 +218,115 @@
     });
     updateShadowLevels(shadows, map); // після того, як тіні стали на місця: рівень = підлога під ними
     regen.forEach(function(r){ applyShadowTo(r[0], r[1], r[2]); });
+    syncShadowOverlays(false);
+  }
+
+  // =====================================================================
+  //   ТІНЬ НА СУСІДНЬОМУ ОБʼЄКТІ (приймачі). Модель і формули — js/shadow-cast.js.
+  //   Приймач = розміщення, чия основа (точка привʼязки) лежить усередині суцільної колізії, що перекривається з тінню.
+  //   Для кожної пари «тінь × приймач» будується накладка: картинка в рамці спрайта приймача, що малюється одразу ПІСЛЯ приймача
+  //   (клас і лінія сортування приймача, +0.01). Накладки похідні: лише в памʼяті (shOverlays), у збереження проєкту не пишуться,
+  //   у файл експорту йдуть звичайними розміщеннями (`shadowOn`, `shadowCls`, `shadowY`) — гра нічого не рахує.
+  // =====================================================================
+  var shOverlays = [], shOvSig = '', shOvStale = false, shOvCache = {}, shOvCounter = 1;
+  function ovPlainTile(tile){ return !!tile && tile.img && tile.img.complete && tile.img.naturalWidth && !hasVariableFrames(tile) && !(tile.animFrames > 1) && !(tile.sortLine && SortRules.lineActive(tile)); }
+  // Спрайт розміщення (без повороту) у світових пікселях 1:1: рамка округлюється так само, як у render()
+  function ovSprite(p){
+    var tile = project.tiles[p.tileId], bb = placementBBox(p);
+    var ox = Math.round(bb.x0), oy = Math.round(bb.y0), W = Math.max(1, Math.ceil(bb.w)), H = Math.max(1, Math.ceil(bb.h));
+    if(W > 1024 || H > 1024) return null;
+    var c = mkCanvas(W, H), x = c.getContext('2d', { willReadFrequently:true }); x.imageSmoothingEnabled = false;
+    x.translate(p.flipX ? bb.w : 0, p.flipY ? bb.h : 0); x.scale(p.flipX ? -1 : 1, p.flipY ? -1 : 1);
+    x.drawImage(tile.img, 0, 0, tile.img.naturalWidth, tile.img.naturalHeight, 0, 0, bb.w, bb.h);
+    var id; try{ id = x.getImageData(0, 0, W, H); }catch(e){ return null; }
+    return { x0:ox, y0:oy, w:W, h:H, data:id.data };
+  }
+  function ovClear(){ shOverlays.forEach(function(o){ delete project.tiles[o.tileId]; }); shOverlays = []; shOvCache = {}; }
+  // Пари «тінь × приймач» за колізіями. Повертає [{ S, par, R, poly }]
+  function ovPairs(shadows, map){
+    var cols = [];
+    (project.collisions || []).forEach(function(c){
+      if((c.type || 'solid') !== 'solid') return;
+      var poly = ShadowCast.shapePoly(c); if(!poly) return;
+      cols.push({ c:c, poly:poly, box:ShadowCast.polyBox(poly), level:c.level || 0 });
+    });
+    if(!cols.length) return [];
+    var cand = [];
+    project.placements.forEach(function(p){
+      if(p.shadowOf || p.isRoof || p.rotation || p.skewX) return;
+      var tile = project.tiles[p.tileId]; if(!ovPlainTile(tile) || tile.autoShadow) return;
+      if(drawClass(p) === SortRules.CLS.FLOOR) return;
+      var ga = gridAnchorOffset(tile);
+      cand.push({ p:p, ax:p.x + ga.x, ay:p.y + ga.y, level:layerInfoOf(p.layerId).level });
+    });
+    var pairs = [], seen = {};
+    shadows.forEach(function(S){
+      var par = map[S.shadowOf]; if(!par || !S.shadowCfg || S.shadowCfg.shape === 'diamond' || S.shadowCfg.shape === 'circle') return;
+      var skip = {}; skip[par.id] = 1; (S.shadowMembers || []).forEach(function(id){ skip[id] = 1; });
+      var sb = placementBBox(S);
+      cols.forEach(function(k){
+        if(k.box.x1 < sb.x0 || k.box.x0 > sb.x1 || k.box.y1 < sb.y0 || k.box.y0 > sb.y1) return;
+        var best = null, bd = 1e9, bx = (k.box.x0 + k.box.x1) / 2, by = k.box.y1;
+        cand.forEach(function(r){
+          if(skip[r.p.id] || r.level !== k.level || (par.group && r.p.group === par.group)) return; // свій будинок тінь не затінює
+          if(r.ax < k.box.x0 - 8 || r.ax > k.box.x1 + 8 || r.ay < k.box.y0 - 8 || r.ay > k.box.y1 + 8) return;
+          var d = Math.abs(r.ax - bx) + Math.abs(r.ay - by); if(d < bd){ bd = d; best = r; }
+        });
+        if(!best) return;
+        var key = S.id + '>' + best.p.id + '>' + k.c.id; if(seen[key]) return; seen[key] = 1;
+        pairs.push({ S:S, par:par, R:best.p, poly:k.poly, cid:k.c.id });
+      });
+    });
+    return pairs;
+  }
+  function pairKey(pr){
+    var S = pr.S, R = pr.R, cfg = S.shadowCfg;
+    return [S.id, S.tileId, S.x, S.y, R.id, R.tileId, R.x, R.y, R.scaleX, R.scaleY, R.flipX ? 1 : 0, R.flipY ? 1 : 0, R.layerId, cfg.len, lightDir(), pr.poly.map(function(q){ return q.x + ',' + q.y; }).join(';')].join('|');
+  }
+  // force — принудово (експорт): без перевірки підпису. Під час перетягування нічого не рахуємо, накладки на ці кадри ховаємо.
+  function syncShadowOverlays(force){
+    var shadows = (shCache && shCache.shadows) || [], map = (shCache && shCache.map) || {};
+    var active = (mode === 'dragMove') || !!resizeData;
+    if(active && !force){ if(shOverlays.length) shOvStale = true; return; }
+    shadows = shadows.filter(function(p){ return map[p.shadowOf] && p.shadowCfg; });
+    var sig = shadows.length ? [placementsEpoch, lightDir(), (project.collisions || []).length, shadows.map(function(p){ return p.id + ':' + p.x + ',' + p.y + ',' + p.tileId; }).join(';')].join('#') : '';
+    if(!force && sig === shOvSig && !shOvStale && (sig || !shOverlays.length)) return;
+    shOvSig = sig; shOvStale = false;
+    if(!shadows.length){ if(shOverlays.length) ovClear(); return; }
+    var dir = SH_DIRS[lightDir()], pairs = ovPairs(shadows, map), next = [], nextCache = {}, shSpr = {};
+    pairs.forEach(function(pr){
+      var key = pairKey(pr), old = shOvCache[key];
+      if(old){ nextCache[key] = old; if(old.ov) next.push(old.ov); return; }
+      var ss = shSpr[pr.S.id] || (shSpr[pr.S.id] = ovSprite(pr.S));
+      var rs = ovSprite(pr.R), res = (ss && rs) ? ShadowCast.cast({ sh:ss, rec:rs, poly:pr.poly, dir:dir, k:pr.S.shadowCfg.len }) : null;
+      var ent = { ov:null };
+      if(res){
+        var cv = mkCanvas(res.w, res.h), cx = cv.getContext('2d'), id = cx.createImageData(res.w, res.h); id.data.set(res.data); cx.putImageData(id, 0, 0);
+        var url = cv.toDataURL('image/png'), im = new Image(); im.onload = render; im.src = url;
+        var tid = 'ov' + (shOvCounter++);
+        project.tiles[tid] = { name:t('shadowTileName') + '_obj', img:im, dataURL:url, folderId:null, autoShadow:true, derived:true, pivotX:0, pivotY:0 };
+        var R = pr.R;
+        ent.ov = { id:'ovp' + tid, tileId:tid, x:res.x0, y:res.y0, z:R.z, layerId:R.layerId, scaleX:1, scaleY:1, flipX:false, flipY:false, rotation:0,
+          shadowOn:R.id, shadowSrc:pr.S.id, shadowCls:drawClass(R), shadowY:pvSy(R) + 0.01, derived:true };
+        if(R.group) ent.ov.group = R.group; if(R.floor) ent.ov.floor = R.floor;
+        next.push(ent.ov);
+      }
+      nextCache[key] = ent;
+    });
+    // тайли знятих накладок прибираємо
+    var keep = {}; next.forEach(function(o){ keep[o.tileId] = 1; });
+    shOverlays.forEach(function(o){ if(!keep[o.tileId]) delete project.tiles[o.tileId]; });
+    shOverlays = next; shOvCache = nextCache;
+  }
+  // Накладки для малювання: лише ті, чий приймач у списку видимих (ids), і не під час перетягування
+  function visibleOverlays(ids){
+    if(!shOverlays.length || shOvStale) return null;
+    var out = shOverlays.filter(function(o){ return ids[o.shadowOn]; });
+    return out.length ? out : null;
+  }
+  // Для експорту: копії накладок з рівнем шару приймача (гра рівня шарів не знає)
+  function overlaysForExport(lvById){
+    return shOverlays.map(function(o){ var q = Object.assign({}, o); q.level = lvById[o.layerId] || 0; return q; });
   }
   function shadowSelObjs(){
     var objs = shadowSel.map(function(id){ return placementById(id); }).filter(Boolean);
