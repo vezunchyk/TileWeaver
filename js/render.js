@@ -29,6 +29,34 @@
         '\nзбереження ' + lastSaveMs.toFixed(0) + ' мс · undo-запис ' + us.lastPushMs.toFixed(1) + ' мс (кроків ' + us.steps + ')';
     }
   }
+  // ===== Тіні не темнішають одна від одної =====
+  // Тіні, що йдуть у порядку малювання підряд, збираються в окремий шар: кожна наступна спершу стирає під собою
+  // попередні (маска = усі непрозорі пікселі), потім малюється сама. Де тіні перекриваються, видно одну тінь, а не суму.
+  // Тіні з різною прозорістю малюються від світлішої до темнішої, тож темніша перемагає. Шар лягає на карту одним малюванням.
+  var shMaskCache = new WeakMap(), shAccCv = null;
+  function shMaskOf(img){
+    var m = shMaskCache.get(img); if(m) return m;
+    var w = img.naturalWidth, h = img.naturalHeight; m = document.createElement('canvas'); m.width = w; m.height = h;
+    var x = m.getContext('2d', { willReadFrequently:true }); x.drawImage(img, 0, 0);
+    var id = x.getImageData(0, 0, w, h), d = id.data; for(var i = 3; i < d.length; i += 4) d[i] = d[i] > 0 ? 255 : 0;
+    x.putImageData(id, 0, 0); shMaskCache.set(img, m); return m;
+  }
+  function shFlushRun(run, dst){
+    if(!run.length) return;
+    if(!shAccCv) shAccCv = document.createElement('canvas');
+    if(shAccCv.width !== dst.canvas.width || shAccCv.height !== dst.canvas.height){ shAccCv.width = dst.canvas.width; shAccCv.height = dst.canvas.height; }
+    var cx = shAccCv.getContext('2d'); cx.imageSmoothingEnabled = false;
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    run.map(function(r, i){ r.i = i; return r; }).sort(function(a, b){ return (a.op - b.op) || (a.i - b.i); }).forEach(function(r){
+      cx.globalCompositeOperation = 'destination-out'; cx.drawImage(shMaskOf(r.img), r.x, r.y, r.w, r.h);
+      cx.globalCompositeOperation = 'source-over'; cx.drawImage(r.img, r.x, r.y, r.w, r.h);
+      x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h);
+    });
+    x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(shAccCv.width, Math.ceil(x1)); y1 = Math.min(shAccCv.height, Math.ceil(y1));
+    if(x1 > x0 && y1 > y0){ dst.drawImage(shAccCv, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0); cx.clearRect(x0, y0, x1 - x0, y1 - y0); }
+    run.length = 0;
+  }
+
   function renderCore(){
     var r = wrapRectCache || (wrapRectCache = wrap.getBoundingClientRect());
     var zFloor = Math.sqrt(Math.max(1, r.width*r.height)/12000000); if(view.zoom < zFloor) view.zoom = zFloor; // offCanvas ≤ ~12 Мп
@@ -157,7 +185,9 @@
     if(shOverlays.length){ var ovIds = {}; sorted.forEach(function(vp){ ovIds[vp.id] = 1; }); var ovs = visibleOverlays(ovIds); if(ovs) ovs.forEach(function(o){ sorted.push(o); }); } // тінь на приймачах — одразу після них у порядку малювання
     if(pvs.on){ drawList = pvBuildOrder(sorted); } else { drawList = sortPlacements(sorted); }
     if(project.gridOver === false) drawGrid(); // під текстурами
+    var shRun = [];
     drawList.forEach(function(p){
+      if(shRun.length && !(p.shadowOf !== undefined && p.shadowOn === undefined)) shFlushRun(shRun, offCtx); // шар тіней лягає на карту перед першим не-тінню
       if(p === PV_ACTOR){ pvDrawActor(offCtx, pvs.x - worldX0, pvs.y - worldY0); return; }
       var td = tileData(p.tileId);
       if(td === null) return;
@@ -205,11 +235,16 @@
         offCtx.restore();
       } else {
         // Звичайний тайл (майже всі): без save/restore — вони найдорожчі при десятках тисяч тайлів.
-        if(ha !== 1) offCtx.globalAlpha = ha;
-        offCtx.drawImage(srcImg, sx, 0, frameW, frameH, bx, by, bw, bh);
-        if(ha !== 1) offCtx.globalAlpha = 1;
+        if(p.shadowOf !== undefined && p.shadowOn === undefined && ha === 1 && !td.anim && !td.variable && p.sortPart === undefined){
+          shRun.push({ img:srcImg, x:bx, y:by, w:bw, h:bh, op:(p.shadowCfg && p.shadowCfg.opacity) || 0 }); // тінь: у спільний шар тіней (без накопичення)
+        } else {
+          if(ha !== 1) offCtx.globalAlpha = ha;
+          offCtx.drawImage(srcImg, sx, 0, frameW, frameH, bx, by, bw, bh);
+          if(ha !== 1) offCtx.globalAlpha = 1;
+        }
       }
     });
+    shFlushRun(shRun, offCtx);
 
     function drawGrid(){
     if(!showGrid) return;

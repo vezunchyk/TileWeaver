@@ -67,7 +67,7 @@
   // ===== Тінь «Ізо»: чотирикутник із 4 вільними вершинами (верх, право, низ, ліво), як ізо-колізія. =====
   // pts — світові вершини; повертає { canvas, cx, cy, rel }, де rel — вершини відносно центру картинки (cx,cy).
   // Парні розміри картинки: центр завжди на цілому пікселі, вершини лягають точно, куди їх поставили.
-  var isoRefreshTok = 0;
+  var isoRefreshTok = 0, isoRevs = {}; // isoRevs[id] — скільки разів міняли точки тіні (для перерахунку накладок)
   function isoShadowBuild(pts, cfg){
     var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     pts.forEach(function(q){ if(q.x < x0) x0 = q.x; if(q.x > x1) x1 = q.x; if(q.y < y0) y0 = q.y; if(q.y > y1) y1 = q.y; });
@@ -84,6 +84,7 @@
   function isoShadowRefresh(sp, pts){
     var par = placementById(sp.shadowOf); if(!par || !sp.shadowCfg) return;
     var res = isoShadowBuild(pts, sp.shadowCfg);
+    isoRevs[sp.id] = (isoRevs[sp.id] || 0) + 1;
     sp.isoPts = res.rel; sp.sdx = Math.round(res.cx - par.x); sp.sdy = Math.round(res.cy - par.y);
     sp.defDx = sp.sdx; sp.defDy = sp.sdy; sp.x = par.x + sp.sdx; sp.y = par.y + sp.sdy;
     var tile = project.tiles[sp.tileId]; if(!tile) return;
@@ -339,7 +340,7 @@
     });
     var pairs = [], seen = {};
     shadows.forEach(function(S){
-      var par = map[S.shadowOf]; if(!par || !S.shadowCfg || S.shadowCfg.shape === 'diamond' || S.shadowCfg.shape === 'circle' || S.shadowCfg.shape === 'iso') return;
+      var par = map[S.shadowOf]; if(!par || !S.shadowCfg || S.shadowCfg.shape === 'diamond' || S.shadowCfg.shape === 'circle') return;
       var skip = {}; skip[par.id] = 1; (S.shadowMembers || []).forEach(function(id){ skip[id] = 1; });
       var sb = placementBBox(S);
       cols.forEach(function(k){
@@ -359,7 +360,7 @@
   }
   function pairKey(pr){
     var S = pr.S, R = pr.R, cfg = S.shadowCfg;
-    return [S.id, S.tileId, S.x, S.y, R.id, R.tileId, R.x, R.y, R.scaleX, R.scaleY, R.flipX ? 1 : 0, R.flipY ? 1 : 0, R.layerId, cfg.len, lightDir(), pr.poly.map(function(q){ return q.x + ',' + q.y; }).join(';')].join('|');
+    return [S.id, S.tileId, S.x, S.y, isoRevs[S.id] || 0, R.id, R.tileId, R.x, R.y, R.scaleX, R.scaleY, R.flipX ? 1 : 0, R.flipY ? 1 : 0, R.layerId, cfg.len, lightDir(), pr.poly.map(function(q){ return q.x + ',' + q.y; }).join(';')].join('|');
   }
   // force — принудово (експорт): без перевірки підпису. Під час перетягування нічого не рахуємо, накладки на ці кадри ховаємо.
   function syncShadowOverlays(force){
@@ -367,7 +368,7 @@
     var active = (mode === 'dragMove') || !!resizeData;
     if(active && !force){ if(shOverlays.length) shOvStale = true; return; }
     shadows = shadows.filter(function(p){ return map[p.shadowOf] && p.shadowCfg; });
-    var sig = shadows.length ? [placementsEpoch, lightDir(), (project.collisions || []).length, shadows.map(function(p){ return p.id + ':' + p.x + ',' + p.y + ',' + p.tileId; }).join(';')].join('#') : '';
+    var sig = shadows.length ? [placementsEpoch, lightDir(), (project.collisions || []).length, shadows.map(function(p){ return p.id + ':' + p.x + ',' + p.y + ',' + p.tileId + ',' + (isoRevs[p.id] || 0); }).join(';')].join('#') : '';
     if(!force && sig === shOvSig && !shOvStale && (sig || !shOverlays.length)) return;
     shOvSig = sig; shOvStale = false;
     if(!shadows.length){ if(shOverlays.length) ovClear(); return; }

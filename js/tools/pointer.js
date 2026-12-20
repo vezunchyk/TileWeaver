@@ -36,7 +36,7 @@
       else if(mode==='dragMoveRect'){ saveActiveProject(); }
       else if(mode==='dragMovePoly'){ dragPts0=null; saveActiveProject(); }
       else if(mode==='resizePolyVertex'){ resizeData=null; saveActiveProject(); }
-      else if(mode==='resizeShadowIso'){ resizeData=null; saveActiveProject(); }
+      else if(mode==='resizeShadowIso'){ resizeData=null; saveActiveProject(); render(); } // render: після перетягу перерахувати накладки тіні на приймачах
       else if(mode==='resizeCollisionRect'){
         var s3 = resizeData.target;
         var nx0=Math.min(s3.x0,s3.x1), nx1=Math.max(s3.x0,s3.x1), ny0=Math.min(s3.y0,s3.y1), ny1=Math.max(s3.y0,s3.y1);
