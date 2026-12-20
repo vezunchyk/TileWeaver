@@ -81,10 +81,11 @@
     return { canvas: finishShadow(cv, cfg.soft, cfg.opacity), cx:cx, cy:cy, rel: pts.map(function(q){ return { x:q.x - cx, y:q.y - cy }; }) };
   }
   // Перебудова тіні-ізо після руху вершини (pts — світові). Тайл тіні має бути лише в цього розміщення.
-  function isoShadowRefresh(sp, pts){
+  function isoShadowRefresh(sp, pts, hid){
     var par = placementById(sp.shadowOf); if(!par || !sp.shadowCfg) return;
     var res = isoShadowBuild(pts, sp.shadowCfg);
     isoRevs[sp.id] = (isoRevs[sp.id] || 0) + 1;
+    if(hid && hid.length !== pts.length) sp.isoHandles = hid.slice(); else delete sp.isoHandles; // ручки — підмножина точок контуру
     sp.isoPts = res.rel; sp.sdx = Math.round(res.cx - par.x); sp.sdy = Math.round(res.cy - par.y);
     sp.defDx = sp.sdx; sp.defDy = sp.sdy; sp.x = par.x + sp.sdx; sp.y = par.y + sp.sdy;
     var tile = project.tiles[sp.tileId]; if(!tile) return;
@@ -98,30 +99,61 @@
     im.onload = function(){ if(tok !== isoRefreshTok) return; tile.img = im; render(); };
     im.src = url;
   }
-  // Точки для редагування форми тіні (світові) або null. Ізо / відредагований багатокутник: збережені isoPts.
-  // «За формою» без правок: контур самої тіні, обведений так само, як колізія «З текстури» (traceOpaqueContour + simplifyClosed).
+  // Модель редагування форми тіні: { pts, hid } або null. pts — ВСІ точки контуру (світові), hid — індекси точок-ручок.
+  // Ізо: усі 4 точки є ручками. «За формою» без правок: точний контур тіні по пікселях (traceOpaqueContour, cell = 1, майже без
+  // спрощення), а ручки — спрощений підмножина цього ж контуру. Так перетворення на багатокутник не міняє форму, а перетяг однієї
+  // ручки міняє лише ділянку між сусідніми ручками.
   var shContourCache = new WeakMap();
-  function shadowEditPts(sp){
+  function shadowEditModel(sp){
     if(!sp || !sp.shadowOf || !sp.shadowCfg) return null;
-    if(sp.isoPts && sp.isoPts.length >= 3) return sp.isoPts.map(function(o){ return { x:sp.x + o.x, y:sp.y + o.y }; });
+    if(sp.isoPts && sp.isoPts.length >= 3){
+      var n0 = sp.isoPts.length, hid0 = [];
+      if(sp.isoHandles && sp.isoHandles.length >= 3) hid0 = sp.isoHandles; else for(var q0 = 0; q0 < n0; q0++) hid0.push(q0);
+      return { pts: sp.isoPts.map(function(o){ return { x:sp.x + o.x, y:sp.y + o.y }; }), hid: hid0 };
+    }
     if(sp.shadowCfg.shape !== 'silhouette') return null;
     var tile = project.tiles[sp.tileId]; if(!tile || !tile.img || !tile.img.complete || !tile.img.naturalWidth) return null;
-    var W = tile.img.naturalWidth, H = tile.img.naturalHeight, rel = shContourCache.get(tile.img);
-    if(!rel){
-      rel = [];
+    var W = tile.img.naturalWidth, H = tile.img.naturalHeight, ent = shContourCache.get(tile.img);
+    if(!ent){
+      ent = { rel:null, hid:null };
       try{
         var cv = mkCanvas(W, H), cx = cv.getContext('2d', { willReadFrequently:true }); cx.drawImage(tile.img, 0, 0);
-        var d = cx.getImageData(0, 0, W, H).data, a = new Uint8Array(W*H);
-        for(var i = 0; i < a.length; i++) a[i] = d[i*4+3];
-        var cont = traceOpaqueContour(a, W, 0, W, H, Math.max(1, Math.ceil(Math.max(W, H)/128)), false);
-        if(cont) cont = simplifyClosed(cont, Math.max(1.5, Math.max(W, H)/48));
-        if(cont && cont.length >= 3) rel = cont;
-      }catch(e){ rel = []; }
-      shContourCache.set(tile.img, rel);
+        var d = cx.getImageData(0, 0, W, H).data, a = new Uint8Array(W*H), opaque = 0;
+        for(var i = 0; i < a.length; i++){ a[i] = d[i*4+3]; if(a[i] > 16) opaque++; }
+        var cont = traceOpaqueContour(a, W, 0, W, H, 1, false);
+        if(cont){
+          cont = simplifyClosed(cont, 0.8);
+          // контур обводить лише найбільший шматок: якщо тінь з кількох частин (або з дірками), точного багатокутника не вийде
+          var ar = polyArea(cont);
+          if(cont.length >= 3 && ar >= opaque*0.93 && ar <= opaque*1.07){
+            var hs = simplifyClosed(cont, Math.max(1.5, Math.max(W, H)/48)), hid = [];
+            hs.forEach(function(q){ var k = cont.indexOf(q); if(k >= 0 && hid.indexOf(k) < 0) hid.push(k); });
+            hid.sort(function(x, y){ return x - y; });
+            if(hid.length >= 3){ ent.rel = cont; ent.hid = hid; }
+          }
+        }
+      }catch(e){ ent.rel = null; }
+      shContourCache.set(tile.img, ent);
     }
-    if(!rel.length) return null;
-    var b = placementBBox(sp);
-    return rel.map(function(q){ return { x:Math.round(b.x0 + q.x*b.w/W), y:Math.round(b.y0 + q.y*b.h/H) }; });
+    if(!ent.rel) return null;
+    var bb = placementBBox(sp);
+    return { pts: ent.rel.map(function(q){ return { x:Math.round(bb.x0 + q.x*bb.w/W), y:Math.round(bb.y0 + q.y*bb.h/H) }; }), hid: ent.hid };
+  }
+  // Ручки, які видно й тягнуться (світові точки; i — індекс у повному контурі)
+  function shadowEditPts(sp){
+    var m = shadowEditModel(sp); if(!m) return null;
+    return m.hid.map(function(i){ return { x:m.pts[i].x, y:m.pts[i].y, i:i }; });
+  }
+  // Нові точки контуру після перетягу ручки hk у (tx,ty): ділянка між сусідніми ручками зсувається плавно, решта лишається.
+  function shadowDragPts(base, hid, hk, tx, ty){
+    var n = base.length, m = hid.length, hi = hid[hk], prev = hid[(hk + m - 1) % m], next = hid[(hk + 1) % m];
+    var dx = tx - base[hi].x, dy = ty - base[hi].y, out = base.map(function(q){ return { x:q.x, y:q.y }; });
+    function move(idx, t){ var w = 1 - t; w = w*w*(3 - 2*w); out[idx] = { x:Math.round(base[idx].x + dx*w), y:Math.round(base[idx].y + dy*w) }; }
+    var sf = ((next - hi + n) % n) || n, sb = ((hi - prev + n) % n) || n;
+    for(var d = 0; d < sf; d++) move((hi + d) % n, d / sf);
+    for(var e = 1; e < sb; e++) move((hi - e + n) % n, e / sb);
+    out[hi] = { x:tx, y:ty };
+    return out;
   }
   // Індекс вершини тіні під пальцем (екранні координати) або -1
   function isoVertexHit(sx, sy, sp){
@@ -188,7 +220,7 @@
     if(!ent){
       var res = custom ? isoShadowBuild(sp0.isoPts.map(function(o){ return { x:sp0.x + o.x, y:sp0.y + o.y }; }), cfg) : buildShadow(list, cfg);
       if(!res) return false;
-      ent = { url: res.canvas.toDataURL('image/png'), dx: Math.round(res.cx - par.x), dy: Math.round(res.cy - par.y), tid: null, rel: res.rel || null, custom: custom };
+      ent = { url: res.canvas.toDataURL('image/png'), dx: Math.round(res.cx - par.x), dy: Math.round(res.cy - par.y), tid: null, rel: res.rel || null, custom: custom, hid: (custom && sp0.isoHandles) ? sp0.isoHandles.slice() : null };
       if(cache && key) cache[key] = ent;
     }
     var sp = project.placements.find(function(x){ return x.shadowOf === par.id; });
@@ -216,7 +248,8 @@
     }
     if(list.length > 1) sp.shadowMembers = list.map(function(o){ return o.id; }); else delete sp.shadowMembers;
     sp.shadowCfg = { shape:cfg.shape, len:cfg.len, opacity:cfg.opacity, soft:cfg.soft };
-    if(ent.rel) sp.isoPts = ent.rel.map(function(o){ return { x:o.x, y:o.y }; }); else delete sp.isoPts;
+    if(ent.rel){ sp.isoPts = ent.rel.map(function(o){ return { x:o.x, y:o.y }; }); if(ent.hid) sp.isoHandles = ent.hid.slice(); else delete sp.isoHandles; }
+    else { delete sp.isoPts; delete sp.isoHandles; }
     sp.x = par.x + sp.sdx; sp.y = par.y + sp.sdy;
     if(oldTid && oldTid !== tid) dropShadowTile(oldTid);
     return true;

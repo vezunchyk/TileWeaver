@@ -69,7 +69,7 @@
               var b = placementBBox(p);
               if(p.shadowOf){
                   var ivi = isoVertexHit(e.clientX-r.left, e.clientY-r.top, p);
-                  if(ivi >= 0){ mode = 'resizeShadowIso'; resizeData = { target:p, idx:ivi, base:shadowEditPts(p) }; pushUndo(); return; }
+                  if(ivi >= 0){ mode = 'resizeShadowIso'; var iem = shadowEditModel(p); resizeData = { target:p, idx:ivi, base:iem.pts, hid:iem.hid }; pushUndo(); return; }
                   if(p.isoPts){
                       if(wpt.x>=b.x0 && wpt.x<=b.x1 && wpt.y>=b.y0 && wpt.y<=b.y1){ mode='dragMove'; dragTarget=p; dragOrigin={x:p.x,y:p.y}; startWorldPt=wpt; pushUndo(); return; }
                       p = null;
@@ -324,9 +324,7 @@
     }
     if(mode==='resizeShadowIso' && resizeData){
       var wsi = screenToPlace(e.clientX-r.left, e.clientY-r.top), tsi = resizeData.target;
-      var psi = (tsi.isoPts ? tsi.isoPts.map(function(o){ return { x:tsi.x + o.x, y:tsi.y + o.y }; }) : resizeData.base.map(function(q){ return { x:q.x, y:q.y }; }));
-      psi[resizeData.idx] = { x:px(wsi.x), y:px(wsi.y) };
-      isoShadowRefresh(tsi, psi); scheduleRender(); return;
+      isoShadowRefresh(tsi, shadowDragPts(resizeData.base, resizeData.hid, resizeData.idx, px(wsi.x), px(wsi.y)), resizeData.hid); scheduleRender(); return;
     }
     if(mode==='resizePolyVertex' && resizeData){
       var wpv = screenToPlace(e.clientX-r.left, e.clientY-r.top);
