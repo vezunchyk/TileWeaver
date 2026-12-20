@@ -309,9 +309,10 @@
       ctx.save();
       ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 2; ctx.strokeRect(rx0, ry0, w, h);
       if(isMultiSel){ ctx.fillStyle = 'rgba(201,162,39,0.16)'; ctx.fillRect(rx0, ry0, w, h); }
-      if(isSingleSel && p.shadowOf && p.isoPts && !p.locked){
-        // тінь-ізо: контур і 4 вершини, які тягнуться, як у ізо-колізії
-        var iq = p.isoPts.map(function(o){ return worldToScreen(p.x + o.x, p.y + o.y); });
+      var ewp = (isSingleSel && p.shadowOf && !p.locked) ? shadowEditPts(p) : null;
+      if(ewp){
+        // форма тіні: контур і вершини, які тягнуться, як у колізії-багатокутнику
+        var iq = ewp.map(function(o){ return worldToScreen(o.x, o.y); });
         ctx.setLineDash([]); ctx.beginPath();
         iq.forEach(function(q, i){ if(i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); });
         ctx.closePath(); ctx.strokeStyle = '#e8c14a'; ctx.lineWidth = 2; ctx.stroke();

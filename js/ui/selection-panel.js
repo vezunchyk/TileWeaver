@@ -97,11 +97,36 @@
     im.onload = function(){ if(tok !== isoRefreshTok) return; tile.img = im; render(); };
     im.src = url;
   }
-  // Індекс вершини тіні-ізо під пальцем (екранні координати) або -1
+  // Точки для редагування форми тіні (світові) або null. Ізо / відредагований багатокутник: збережені isoPts.
+  // «За формою» без правок: контур самої тіні, обведений так само, як колізія «З текстури» (traceOpaqueContour + simplifyClosed).
+  var shContourCache = new WeakMap();
+  function shadowEditPts(sp){
+    if(!sp || !sp.shadowOf || !sp.shadowCfg) return null;
+    if(sp.isoPts && sp.isoPts.length >= 3) return sp.isoPts.map(function(o){ return { x:sp.x + o.x, y:sp.y + o.y }; });
+    if(sp.shadowCfg.shape !== 'silhouette') return null;
+    var tile = project.tiles[sp.tileId]; if(!tile || !tile.img || !tile.img.complete || !tile.img.naturalWidth) return null;
+    var W = tile.img.naturalWidth, H = tile.img.naturalHeight, rel = shContourCache.get(tile.img);
+    if(!rel){
+      rel = [];
+      try{
+        var cv = mkCanvas(W, H), cx = cv.getContext('2d', { willReadFrequently:true }); cx.drawImage(tile.img, 0, 0);
+        var d = cx.getImageData(0, 0, W, H).data, a = new Uint8Array(W*H);
+        for(var i = 0; i < a.length; i++) a[i] = d[i*4+3];
+        var cont = traceOpaqueContour(a, W, 0, W, H, Math.max(1, Math.ceil(Math.max(W, H)/128)), false);
+        if(cont) cont = simplifyClosed(cont, Math.max(1.5, Math.max(W, H)/48));
+        if(cont && cont.length >= 3) rel = cont;
+      }catch(e){ rel = []; }
+      shContourCache.set(tile.img, rel);
+    }
+    if(!rel.length) return null;
+    var b = placementBBox(sp);
+    return rel.map(function(q){ return { x:Math.round(b.x0 + q.x*b.w/W), y:Math.round(b.y0 + q.y*b.h/H) }; });
+  }
+  // Індекс вершини тіні під пальцем (екранні координати) або -1
   function isoVertexHit(sx, sy, sp){
-    if(!sp || !sp.isoPts || sp.isoPts.length !== 4) return -1;
+    var w = shadowEditPts(sp); if(!w) return -1;
     var best = -1, bd = 30;
-    sp.isoPts.forEach(function(o, i){ var q = worldToScreen(sp.x + o.x, sp.y + o.y), d = Math.hypot(sx - q.x, sy - q.y); if(d < bd){ bd = d; best = i; } });
+    w.forEach(function(o, i){ var q = worldToScreen(o.x, o.y), d = Math.hypot(sx - q.x, sy - q.y); if(d < bd){ bd = d; best = i; } });
     return best;
   }
   function buildShadow(list, cfg){
@@ -156,7 +181,7 @@
   function applyShadowTo(par, cfg, members, cache){
     var list = (members && members.length > 1) ? members : [par];
     var sp0 = project.placements.find(function(x){ return x.shadowOf === par.id; });
-    var custom = cfg.shape === 'iso' && !!sp0 && !!sp0.isoPts && sp0.isoPts.length === 4; // уже відредагована ізо-тінь: зберігаємо її вершини
+    var custom = (cfg.shape === 'iso' || cfg.shape === 'silhouette') && !!sp0 && !!sp0.isoPts && sp0.isoPts.length >= 3 && !!sp0.shadowCfg && sp0.shadowCfg.shape === cfg.shape; // уже відредагована тінь (ізо / багатокутник): зберігаємо її точки
     var key = (list.length === 1 && !custom) ? [par.tileId, par.scaleX, par.scaleY, par.flipX?1:0, par.flipY?1:0, cfg.shape, cfg.len, cfg.opacity, cfg.soft, lightDir()].join('|') : null;
     var ent = (cache && key) ? cache[key] : null;
     if(!ent){
@@ -190,7 +215,7 @@
     }
     if(list.length > 1) sp.shadowMembers = list.map(function(o){ return o.id; }); else delete sp.shadowMembers;
     sp.shadowCfg = { shape:cfg.shape, len:cfg.len, opacity:cfg.opacity, soft:cfg.soft };
-    if(cfg.shape === 'iso' && ent.rel) sp.isoPts = ent.rel.map(function(o){ return { x:o.x, y:o.y }; }); else delete sp.isoPts;
+    if(ent.rel) sp.isoPts = ent.rel.map(function(o){ return { x:o.x, y:o.y }; }); else delete sp.isoPts;
     sp.x = par.x + sp.sdx; sp.y = par.y + sp.sdy;
     if(oldTid && oldTid !== tid) dropShadowTile(oldTid);
     return true;
