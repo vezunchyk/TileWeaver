@@ -190,7 +190,8 @@
     var placementsOut = project.placements;
     if(!noImages){
       var lvById = {}; (project.layers || []).forEach(function(l){ lvById[l.id] = SortRules.layerLevel(l); });
-      placementsOut = project.placements.map(function(p){ var q = Object.assign({}, p); q.level = lvById[p.layerId] || 0; return q; });
+      refreshShadowLevels(); // рівень тіні = рівень підлоги під нею
+      placementsOut = project.placements.map(function(p){ var q = Object.assign({}, p); q.level = (p.shadowOf && shLevels.has(p.id)) ? shLevels.get(p.id) : (lvById[p.layerId] || 0); return q; });
     }
     var outData = { version:6, id:project.id, name:project.name, gridType:project.gridType, cellSize:project.cellSize, gridOver:project.gridOver!==false, lightDir:project.lightDir||'se', gridColor:project.gridColor||'#5a6446',
       tiles:tilesOut, placements:placementsOut, collisions:project.collisions, areas:project.areas||[], spawns:project.spawns,

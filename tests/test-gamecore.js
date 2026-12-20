@@ -53,6 +53,8 @@ eq('від\'ємний рівень найнижче',names(G.drawOrder(W,[P('n'
 eq('рівень, вписаний в розміщення (p.level), головніший за шар',names(G.drawOrder(W,[P('x','wall',0,{layerId:'A',level:5}),P('y','wall',500,{layerId:'U'})],null)),'y < x');
 eq('в рівні: підлога < стоячий < балка',names(G.drawOrder(W,[P('beam','beam',0),P('tree','tree',500),P('g','fl',900)],null)),'g < tree < beam');
 eq('тінь між підлогою і стоячими',names(G.drawOrder(W,[P('tree','tree',10),P('s','wall',900,{shadowOf:'tree'}),P('g','fl',700)],null)),'g < s < tree');
+eq('тінь з рівнем поверхні (p.level, вписаний при експорті) — під персонажем нижчого рівня, хоч дерево вище',names(G.drawOrder(W,[P('tree','tree',200,{layerId:'U'}),P('s','wall',210,{layerId:'U',level:0,shadowOf:'tree'})],{x:0,y:100,level:0})),'s < ACTOR < tree');
+eq('без вписаного рівня тінь лежить на рівні шару обʼєкта (як було)',names(G.drawOrder(W,[P('tree','tree',200,{layerId:'U'}),P('s','wall',210,{layerId:'U',shadowOf:'tree'})],{x:0,y:100,level:0})),'ACTOR < s < tree');
 eq('папка «Ромби» без тега — не підлога',[G.tileClass(W,'r'),G.tileClass(W,'wall')],[2,2]);
 eq('група/поверх групи порядок не чіпають',names(G.drawOrder(W,[P('w2','wall',10,{group:'h',floor:2}),P('t','tree',50),P('w1','wall',90,{group:'h',floor:1})],null)),'w2 < t < w1');
 eq('рівність: позиція шару, далі номер',names(G.drawOrder(W,[P('b1','wall',10,{layerId:'B'}),P('a1','wall',10),P('a2','wall',10)],null)),'a1 < a2 < b1');

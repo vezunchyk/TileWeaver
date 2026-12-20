@@ -44,4 +44,25 @@ mk(1,0,84); // персонаж на рівні 1: ногами на тайлі 
 eq('на 2 поверсі: дах ховається, 1 і 2 поверхи видно',names(ctx.pvBuildOrder(house)),'f1 < wall < f2 < ACTOR');
 mk(0,900,900);
 eq('поза будинком усе видно',names(ctx.pvBuildOrder(house)),'f1 < wall < ACTOR < f2 < r');
+// ---- рівень тіні = рівень поверхні під нею (SortRules.surfaceLevelAt + shLevels) ----
+const SR=ctx.SortRules, dia=(cx,cy,level)=>({cx,cy,hw:32,hh:16.5,level});
+const fidx=SR.floorIndex([dia(0,0,0),dia(200,0,1),dia(400,0,0),dia(400,0,2),dia(-4000,900,0)]);
+eq('поверхня: вулиця = рівень 0',SR.surfaceLevelAt(fidx,0,0,1),0);
+eq('поверхня: кімната = рівень 1',SR.surfaceLevelAt(fidx,200,0,1),1);
+eq('поверхня: поза ромбом підлоги немає',SR.surfaceLevelAt(fidx,30,14,1),null);
+eq('поверхня: підлога ВИЩЕ за обʼєкт не береться (тінь не падає вгору)',SR.surfaceLevelAt(fidx,200,0,0),null);
+eq('поверхня: накладені підлоги 0 і 2 для обʼєкта рівня 1 -> 0',SR.surfaceLevelAt(fidx,400,0,1),0);
+eq('поверхня: для обʼєкта рівня 2 -> 2',SR.surfaceLevelAt(fidx,400,0,2),2);
+eq('поверхня: далека підлога в іншій клітинці індексу',SR.surfaceLevelAt(fidx,-4000,900,0),0);
+eq('поверхня: порожній індекс -> null',SR.surfaceLevelAt(SR.floorIndex([]),0,0,5),null);
+ctx.shLevels=new Map();
+ctx.project.layers=[{id:'A',level:0},{id:'U',level:1}];
+mk(0,0,100); ctx.project.placements=[];
+const treeShadow=[P('tree','tree',200,{layerId:'U'}),P('shad','sh',210,{layerId:'U',shadowOf:'tree'})];
+eq('тінь на рівні обʼєкта (1) лягає НАД персонажем рівня 0 (стара вада)',names(ctx.pvBuildOrder(treeShadow)),'ACTOR < shad < tree');
+ctx.shLevels.set('shad',0);
+eq('тінь з рівнем поверхні 0 — ПІД персонажем, дерево рівня 1 над ним',names(ctx.pvBuildOrder(treeShadow)),'shad < ACTOR < tree');
+eq('звичайне сортування теж бере рівень поверхні: тінь під стоячим рівня 0',S(treeShadow.concat(P('x','wall',5))),'shad < x < tree');
+ctx.shLevels.set('shad',1);
+eq('рівень поверхні 1 (тінь у кімнаті) — над персонажем рівня 0, як і решта рівня 1',names(ctx.pvBuildOrder(treeShadow)),'ACTOR < shad < tree');
 console.log(fails?('FAILS: '+fails):'ALL PASS'); process.exit(fails?1:0);

@@ -40,7 +40,7 @@ var precRepeatTimer, precStep, precisionOpen, precisionPanelEl, projList, projec
 var pvPan, pvPinch, pvPtrs, pvTileGround, pvs, renameInput, renameModal, renameTargetId, renderScheduled;
 var resizeData, rotateData, rotatingId, saveDebounceTimer, saveIdleHandle, saveSeqByProject, scatterSettings;
 var scatterSettingsModal, selPanel, selPanelCustomPos, selPanelHidden, selPanelJustDragged;
-var selPanelPendingHtml, selPanelTouching, selected, shCache, shadowCfg, shadowFolder, shadowKeepRatio;
+var selPanelPendingHtml, selPanelTouching, selected, shCache, shFloor, shLevels, shadowCfg, shadowFolder, shadowKeepRatio;
 var shadowSel, showCollisions, showGrid, showMinimap, skewData, snapOn, spawnIdCounter, spriteFileInput;
 var spriteHitCanvas, spriteImg, spriteModal, spriteSel, spriteSelRect, startPt, startWorldPt, tagInputEl;
 var tagModalEl, tagTarget, tileAvgColorCache, tileFileInput, tileFoldersEl, tileIdCounter, tool, toolClone;

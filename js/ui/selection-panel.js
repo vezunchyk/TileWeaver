@@ -144,6 +144,44 @@
     if(oldTid && oldTid !== tid) dropShadowTile(oldTid);
     return true;
   }
+  // ---- Рівень тіні = рівень поверхні під нею (див. SortRules.surfaceLevelAt) ----
+  // Індекс підлог (розміщення класу ПІДЛОГА, крім тіней і даху): ромб у верхній частині рамки, як у «усередині будинку».
+  // Перебудовується лише коли змінився масив розміщень або «епоха».
+  function shadowFloorIndex(){
+    var arr = project.placements;
+    if(shFloor.arr === arr && shFloor.len === arr.length && shFloor.epoch === placementsEpoch) return shFloor.idx;
+    var floors = [];
+    arr.forEach(function(p){
+      if(p.shadowOf || p.isRoof || drawClass(p) !== SortRules.CLS.FLOOR) return;
+      var b = placementBBox(p), hw = (b.x1 - b.x0) / 2;
+      if(!(hw > 0)) return;
+      floors.push({ cx:(b.x0 + b.x1) / 2, cy:b.y0 + 16.5, hw:hw, hh:16.5, level:layerInfoOf(p.layerId).level });
+    });
+    shFloor = { arr:arr, len:arr.length, epoch:placementsEpoch, idx:SortRules.floorIndex(floors) };
+    return shFloor.idx;
+  }
+  // Рахує рівень кожної тіні: найвища підлога НЕ вище за обʼєкт під центром тіні. Підлоги під тінню немає — рівень шару (як раніше).
+  // Шар поверхні, заданий вручну в меню шару, головніший за авто-визначення. Результат у shLevels (лише памʼять, у проєкт не пишеться).
+  function updateShadowLevels(shadows, map){
+    var lvById = {}, manual = {}, idx = null;
+    (project.layers || []).forEach(function(l){ lvById[l.id] = SortRules.layerLevel(l); if(l.shadowLayerId) manual[l.id] = true; });
+    var live = {};
+    shadows.forEach(function(p){
+      var par = map[p.shadowOf]; if(!par) return;
+      live[p.id] = true;
+      if(manual[par.layerId]){ shLevels.delete(p.id); return; }
+      if(!idx) idx = shadowFloorIndex();
+      var lv = SortRules.surfaceLevelAt(idx, p.x, p.y, lvById[par.layerId] || 0);
+      if(lv === null) shLevels.delete(p.id); else shLevels.set(p.id, lv);
+    });
+    if(shLevels.size > shadows.length) shLevels.forEach(function(v, id){ if(!live[id]) shLevels.delete(id); });
+  }
+  // Те саме з поточного масиву розміщень — для експорту, коли render() міг ще не відпрацювати.
+  function refreshShadowLevels(){
+    var map = {}, sh = [];
+    project.placements.forEach(function(p){ map[p.id] = p; if(p.shadowOf) sh.push(p); });
+    updateShadowLevels(sh, map);
+  }
   function syncShadows(){
     var arr = project.placements;
     if(shCache.arr !== arr || shCache.len !== arr.length || shCache.epoch !== placementsEpoch){
@@ -170,7 +208,7 @@
       // z тіні = z обʼєкта + власне зміщення. Якщо z тіні змінили вручну (кнопки ▲/▼), запамʼятовуємо різницю
       if(p.lastZ !== undefined && p.z !== p.lastZ) p.zOff = p.z - par.z;
       p.z = par.z + (p.zOff || 0); p.lastZ = p.z;
-      p.layerId = shadowLayerFor(par.layerId); // тінь лежить на шарі поверхні (рівень тіні = рівень цього шару); порядок у рівні визначає клас ТІНЬ
+      p.layerId = shadowLayerFor(par.layerId); // шар тіні: той самий, що в обʼєкта (або «шар поверхні» з меню шару). Рівень тіні — з підлоги під нею, див. updateShadowLevels
       var mem = null;
       if(p.shadowMembers){
         mem = p.shadowMembers.map(function(id){ return map[id]; }).filter(Boolean);
@@ -178,6 +216,7 @@
       }
       if(!project.tiles[p.tileId] && p.shadowCfg) regen.push([par, p.shadowCfg, mem]); // тайл тіні втрачено (напр. після Undo)
     });
+    updateShadowLevels(shadows, map); // після того, як тіні стали на місця: рівень = підлога під ними
     regen.forEach(function(r){ applyShadowTo(r[0], r[1], r[2]); });
   }
   function shadowSelObjs(){

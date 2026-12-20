@@ -54,8 +54,10 @@
     for(var i = 0; i < arr.length; i++) if(arr[i].id === layerId){ idx = i; break; }
     return { level: idx < 0 ? 0 : SortRules.layerLevel(arr[idx]), li: idx < 0 ? 0 : idx };
   }
-  function pvLevelOf(p){ return layerInfoOf(p.layerId).level; }
-  function drawItem(p, n){ var inf = layerInfoOf(p.layerId); return { p:p, cls:drawClass(p), level:inf.level, li:inf.li, y:pvSy(p), n:n }; }
+  // Рівень тіні береться з підлоги під нею (shLevels, див. updateShadowLevels), а не з шару; нема запису — рівень шару
+  function shLevelOf(p, d){ if(!p.shadowOf || typeof shLevels === 'undefined' || !shLevels) return d; var v = shLevels.get(p.id); return v === undefined ? d : v; }
+  function pvLevelOf(p){ return shLevelOf(p, layerInfoOf(p.layerId).level); }
+  function drawItem(p, n){ var inf = layerInfoOf(p.layerId); return { p:p, cls:drawClass(p), level:shLevelOf(p, inf.level), li:inf.li, y:pvSy(p), n:n }; }
   // Додає в items елемент сортування розміщення; тайл з розрізом на 2 частини дає ДВА елементи (ліва/права частина) зі своїм y кожен
   function pvPushItems(items, p, n){
     var lw = pvLineWorld(p), it = drawItem(p, n);
