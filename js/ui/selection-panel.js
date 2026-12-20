@@ -64,6 +64,46 @@
     ok.slice().sort(comparePlacements).forEach(function(p){ drawPlacementSprite(c, p, x0, y0); });
     return { src:src, sw:W, sh:H, bx0:x0, by0:y0 };
   }
+  // ===== Тінь «Ізо»: чотирикутник із 4 вільними вершинами (верх, право, низ, ліво), як ізо-колізія. =====
+  // pts — світові вершини; повертає { canvas, cx, cy, rel }, де rel — вершини відносно центру картинки (cx,cy).
+  // Парні розміри картинки: центр завжди на цілому пікселі, вершини лягають точно, куди їх поставили.
+  var isoRefreshTok = 0;
+  function isoShadowBuild(pts, cfg){
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    pts.forEach(function(q){ if(q.x < x0) x0 = q.x; if(q.x > x1) x1 = q.x; if(q.y < y0) y0 = q.y; if(q.y > y1) y1 = q.y; });
+    x0 = Math.floor(x0); y0 = Math.floor(y0); x1 = Math.ceil(x1); y1 = Math.ceil(y1);
+    var W = Math.max(2, x1 - x0), H = Math.max(2, y1 - y0);
+    if(W % 2) W++; if(H % 2) H++;
+    var cx = x0 + W / 2, cy = y0 + H / 2, cv = mkCanvas(W, H), c = cv.getContext('2d');
+    c.fillStyle = '#000'; c.beginPath();
+    pts.forEach(function(q, i){ if(i) c.lineTo(q.x - x0, q.y - y0); else c.moveTo(q.x - x0, q.y - y0); });
+    c.closePath(); c.fill();
+    return { canvas: finishShadow(cv, cfg.soft, cfg.opacity), cx:cx, cy:cy, rel: pts.map(function(q){ return { x:q.x - cx, y:q.y - cy }; }) };
+  }
+  // Перебудова тіні-ізо після руху вершини (pts — світові). Тайл тіні має бути лише в цього розміщення.
+  function isoShadowRefresh(sp, pts){
+    var par = placementById(sp.shadowOf); if(!par || !sp.shadowCfg) return;
+    var res = isoShadowBuild(pts, sp.shadowCfg);
+    sp.isoPts = res.rel; sp.sdx = Math.round(res.cx - par.x); sp.sdy = Math.round(res.cy - par.y);
+    sp.defDx = sp.sdx; sp.defDy = sp.sdy; sp.x = par.x + sp.sdx; sp.y = par.y + sp.sdy;
+    var tile = project.tiles[sp.tileId]; if(!tile) return;
+    if(project.placements.filter(function(x){ return x.tileId === sp.tileId; }).length > 1){
+      var nid = 't' + (tileIdCounter++);
+      project.tiles[nid] = { name: tile.name, img: tile.img, dataURL: tile.dataURL, folderId: null, autoShadow: true };
+      sp.tileId = nid; tile = project.tiles[nid];
+    }
+    var url = res.canvas.toDataURL('image/png'), im = new Image(), tok = ++isoRefreshTok;
+    tile.dataURL = url;
+    im.onload = function(){ if(tok !== isoRefreshTok) return; tile.img = im; render(); };
+    im.src = url;
+  }
+  // Індекс вершини тіні-ізо під пальцем (екранні координати) або -1
+  function isoVertexHit(sx, sy, sp){
+    if(!sp || !sp.isoPts || sp.isoPts.length !== 4) return -1;
+    var best = -1, bd = 30;
+    sp.isoPts.forEach(function(o, i){ var q = worldToScreen(sp.x + o.x, sp.y + o.y), d = Math.hypot(sx - q.x, sy - q.y); if(d < bd){ bd = d; best = i; } });
+    return best;
+  }
   function buildShadow(list, cfg){
     var sp0 = shadowSprite(list); if(!sp0) return null;
     var src = sp0.src, sw = sp0.sw, sh = sp0.sh, sctx = src.getContext('2d'), b = { x0: sp0.bx0, y0: sp0.by0 };
@@ -76,6 +116,12 @@
     var cw = mx1-mx0+1, ch = my1-my0+1;
     var dir = SH_DIRS[lightDir()], sx = dir[0], sy = dir[1], k = cfg.len;
     var out, cx, cy;
+    if(cfg.shape === 'iso'){
+      var iW = Math.max(4, Math.round(cw*(0.3 + k*0.9))), iH = Math.max(2, Math.round(iW/2));
+      var icx = Math.round(b.x0 + mx0 + cw/2 + sx*cw*0.06*k), icy = Math.round(b.y0 + my1 + 1 - iH*0.15 + sy*iH*0.1*k);
+      var ihw = Math.round(iW/2), ihh = Math.round(iH/2);
+      return isoShadowBuild([{ x:icx, y:icy - ihh }, { x:icx + ihw, y:icy }, { x:icx, y:icy + ihh }, { x:icx - ihw, y:icy }], cfg);
+    }
     if(cfg.shape === 'diamond' || cfg.shape === 'circle'){
       // тінь-«п'ятно» на землі: ізометричний ромб (квадрат на землі) або еліпс 2:1 (коло на землі)
       var fW = Math.max(4, Math.round(cw*(0.3 + k*0.9))), fH = Math.max(2, Math.round(fW/2));
@@ -109,11 +155,14 @@
   // cache: для масового застосування — однакові текстури діляться одним тайлом тіні.
   function applyShadowTo(par, cfg, members, cache){
     var list = (members && members.length > 1) ? members : [par];
-    var key = list.length === 1 ? [par.tileId, par.scaleX, par.scaleY, par.flipX?1:0, par.flipY?1:0, cfg.shape, cfg.len, cfg.opacity, cfg.soft, lightDir()].join('|') : null;
+    var sp0 = project.placements.find(function(x){ return x.shadowOf === par.id; });
+    var custom = cfg.shape === 'iso' && !!sp0 && !!sp0.isoPts && sp0.isoPts.length === 4; // уже відредагована ізо-тінь: зберігаємо її вершини
+    var key = (list.length === 1 && !custom) ? [par.tileId, par.scaleX, par.scaleY, par.flipX?1:0, par.flipY?1:0, cfg.shape, cfg.len, cfg.opacity, cfg.soft, lightDir()].join('|') : null;
     var ent = (cache && key) ? cache[key] : null;
     if(!ent){
-      var res = buildShadow(list, cfg); if(!res) return false;
-      ent = { url: res.canvas.toDataURL('image/png'), dx: Math.round(res.cx - par.x), dy: Math.round(res.cy - par.y), tid: null };
+      var res = custom ? isoShadowBuild(sp0.isoPts.map(function(o){ return { x:sp0.x + o.x, y:sp0.y + o.y }; }), cfg) : buildShadow(list, cfg);
+      if(!res) return false;
+      ent = { url: res.canvas.toDataURL('image/png'), dx: Math.round(res.cx - par.x), dy: Math.round(res.cy - par.y), tid: null, rel: res.rel || null, custom: custom };
       if(cache && key) cache[key] = ent;
     }
     var sp = project.placements.find(function(x){ return x.shadowOf === par.id; });
@@ -135,11 +184,13 @@
       project.placements.push(sp);
     } else {
       sp.tileId = tid;
-      sp.sdx = ent.dx + ((sp.sdx||0) - (sp.defDx||0)); sp.sdy = ent.dy + ((sp.sdy||0) - (sp.defDy||0));
+      if(ent.custom){ sp.sdx = ent.dx; sp.sdy = ent.dy; }
+      else { sp.sdx = ent.dx + ((sp.sdx||0) - (sp.defDx||0)); sp.sdy = ent.dy + ((sp.sdy||0) - (sp.defDy||0)); }
       sp.defDx = ent.dx; sp.defDy = ent.dy; sp.scaleX = 1; sp.scaleY = 1;
     }
     if(list.length > 1) sp.shadowMembers = list.map(function(o){ return o.id; }); else delete sp.shadowMembers;
     sp.shadowCfg = { shape:cfg.shape, len:cfg.len, opacity:cfg.opacity, soft:cfg.soft };
+    if(cfg.shape === 'iso' && ent.rel) sp.isoPts = ent.rel.map(function(o){ return { x:o.x, y:o.y }; }); else delete sp.isoPts;
     sp.x = par.x + sp.sdx; sp.y = par.y + sp.sdy;
     if(oldTid && oldTid !== tid) dropShadowTile(oldTid);
     return true;
@@ -155,7 +206,7 @@
       if(p.shadowOf || p.isRoof || drawClass(p) !== SortRules.CLS.FLOOR) return;
       var b = placementBBox(p), hw = (b.x1 - b.x0) / 2;
       if(!(hw > 0)) return;
-      floors.push({ cx:(b.x0 + b.x1) / 2, cy:b.y0 + 16.5, hw:hw, hh:16.5, level:layerInfoOf(p.layerId).level });
+      floors.push({ cx:(b.x0 + b.x1) / 2, cy:b.y0 + 16.5, hw:hw, hh:16.5, level:layerInfoOf(p.layerId).level, id:p.id, group:p.group || '' });
     });
     shFloor = { arr:arr, len:arr.length, epoch:placementsEpoch, idx:SortRules.floorIndex(floors) };
     return shFloor.idx;
@@ -171,7 +222,9 @@
       live[p.id] = true;
       if(manual[par.layerId]){ shLevels.delete(p.id); return; }
       if(!idx) idx = shadowFloorIndex();
-      var lv = SortRules.surfaceLevelAt(idx, p.x, p.y, lvById[par.layerId] || 0);
+      // Тінь не лягає на підлоги своєї групи (будинку) і на підлоги своїх обʼєктів: вона падає на поверхню навколо.
+      var own = {}; own[par.id] = true; (p.shadowMembers || []).forEach(function(id){ own[id] = true; });
+      var lv = SortRules.surfaceLevelAt(idx, p.x, p.y, lvById[par.layerId] || 0, function(f){ return own[f.id] === true || (!!par.group && f.group === par.group); });
       if(lv === null) shLevels.delete(p.id); else shLevels.set(p.id, lv);
     });
     if(shLevels.size > shadows.length) shLevels.forEach(function(v, id){ if(!live[id]) shLevels.delete(id); });
@@ -261,7 +314,7 @@
     });
     var pairs = [], seen = {};
     shadows.forEach(function(S){
-      var par = map[S.shadowOf]; if(!par || !S.shadowCfg || S.shadowCfg.shape === 'diamond' || S.shadowCfg.shape === 'circle') return;
+      var par = map[S.shadowOf]; if(!par || !S.shadowCfg || S.shadowCfg.shape === 'diamond' || S.shadowCfg.shape === 'circle' || S.shadowCfg.shape === 'iso') return;
       var skip = {}; skip[par.id] = 1; (S.shadowMembers || []).forEach(function(id){ skip[id] = 1; });
       var sb = placementBBox(S);
       cols.forEach(function(k){

@@ -142,17 +142,22 @@
   }
   // Найвищий рівень підлоги ≤ maxLevel під точкою (x, y); null — підлоги там немає (тоді лишається рівень шару об'єкта).
   // Підлоги ВИЩЕ за об'єкт не враховуються: тінь не падає вгору (на верхній поверх чи дах над об'єктом).
-  function surfaceLevelAt(idx, x, y, maxLevel){
+  // skip(f) — необовʼязково: підлога, яку не враховувати (наприклад, підлога групи, якій належить сама тінь).
+  function surfaceLevelAt(idx, x, y, maxLevel, skip){
     if(!idx || !idx.n) return null;
     var a = idx.cells.get(floorKey(Math.floor(x / FLOOR_CELL), Math.floor(y / FLOOR_CELL)));
     if(!a) return null;
-    var best = null;
+    var best = null, skipped = false;
     for(var i = 0; i < a.length; i++){
       var f = a[i];
-      if(f.level > maxLevel || (best !== null && f.level <= best)) continue;
-      if(Math.abs(x - f.cx) / f.hw + Math.abs(y - f.cy) / f.hh <= 1) best = f.level;
+      if(f.level > maxLevel) continue;
+      var inside = Math.abs(x - f.cx) / f.hw + Math.abs(y - f.cy) / f.hh <= 1;
+      if(skip && skip(f)){ if(inside) skipped = true; continue; }
+      if(best !== null && f.level <= best) continue;
+      if(inside) best = f.level;
     }
-    return best;
+    // Точка лежить лише на пропущеній (своїй) підлозі й іншої поверхні немає: тінь іде на рівень землі (0), під цю підлогу.
+    return (best === null && skipped) ? 0 : best;
   }
 
   var api = { CLS: CLS, classFromTag: classFromTag, layerLevel: layerLevel, compare: compare, sortItems: sortItems,

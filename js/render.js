@@ -309,6 +309,14 @@
       ctx.save();
       ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 2; ctx.strokeRect(rx0, ry0, w, h);
       if(isMultiSel){ ctx.fillStyle = 'rgba(201,162,39,0.16)'; ctx.fillRect(rx0, ry0, w, h); }
+      if(isSingleSel && p.shadowOf && p.isoPts && !p.locked){
+        // тінь-ізо: контур і 4 вершини, які тягнуться, як у ізо-колізії
+        var iq = p.isoPts.map(function(o){ return worldToScreen(p.x + o.x, p.y + o.y); });
+        ctx.setLineDash([]); ctx.beginPath();
+        iq.forEach(function(q, i){ if(i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); });
+        ctx.closePath(); ctx.strokeStyle = '#e8c14a'; ctx.lineWidth = 2; ctx.stroke();
+        iq.forEach(function(q){ ctx.beginPath(); ctx.arc(q.x, q.y, 9, 0, Math.PI*2); ctx.fillStyle = '#e8c14a'; ctx.fill(); ctx.strokeStyle = '#1a1a14'; ctx.lineWidth = 2; ctx.stroke(); });
+      }
       ctx.restore();
     });
     drawPivotMarker(ctx); // маркер pivot = точка сортування (тягнеться на карті)

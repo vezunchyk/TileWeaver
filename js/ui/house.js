@@ -75,7 +75,7 @@
   }
   function shSettingsHtml(){
     function bt(act, label, on){ return '<button data-sh="'+act+'" class="'+(on?'on':'')+'">'+label+'</button>'; }
-    var shapes = [['silhouette','За формою'],['diamond','Ромб'],['circle','Коло'],['rect','Блок']];
+    var shapes = [['silhouette','За формою'],['diamond','Ромб'],['circle','Коло'],['rect','Блок'],['iso','◇ Ізо']];
     var dirs = [['nw','↖'],['ne','↗'],['sw','↙'],['se','↘']];
     return '<div class="shp-row">'+shapes.map(function(x){ return bt('shape:'+x[0], x[1], shadowCfg.shape===x[0]); }).join('')+'</div>'+
       '<div class="shp-row"><span>Світло (усі тіні):</span>'+dirs.map(function(x){ return bt('dir:'+x[0], x[1], lightDir()===x[0]); }).join('')+'</div>'+
@@ -152,6 +152,7 @@
   }
   function hideHandles(){ handleIds.concat(extraHandleIds).forEach(function(id){ document.getElementById(id).style.display='none'; }); document.getElementById('hRot').style.display='none'; document.getElementById('hSkew').style.display='none'; }
   function updateHandles(b, p){
+    if(p && p.shadowOf && p.isoPts){ hideHandles(); return; } // тінь-ізо: замість рамки з кутами — 4 вершини на карті
     if(p && rotatingId === p.id){
       handleIds.concat(extraHandleIds).forEach(function(id){ document.getElementById(id).style.display='none'; });
       var cx = (b.x0+b.x1)/2, cy = (b.y0+b.y1)/2;
@@ -207,7 +208,7 @@
     // вони й є ручками для драгу, а не заваджають.
     var dragging = (mode==='dragMove' || mode==='multiDragMove' || mode==='resizeHandle' ||
                     mode==='rotateHandle' || mode==='skewHandle' || mode==='dragMoveRect' ||
-                    mode==='resizeCollisionRect' || mode==='dragMovePoly' || mode==='resizePolyVertex');
+                    mode==='resizeCollisionRect' || mode==='dragMovePoly' || mode==='resizePolyVertex' || mode==='resizeShadowIso');
     var r = wrap.getBoundingClientRect();
     var screenPt;
     if(selected.type === 'multi') {

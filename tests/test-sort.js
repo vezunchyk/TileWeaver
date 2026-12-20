@@ -55,6 +55,11 @@ eq('поверхня: накладені підлоги 0 і 2 для обʼєк
 eq('поверхня: для обʼєкта рівня 2 -> 2',SR.surfaceLevelAt(fidx,400,0,2),2);
 eq('поверхня: далека підлога в іншій клітинці індексу',SR.surfaceLevelAt(fidx,-4000,900,0),0);
 eq('поверхня: порожній індекс -> null',SR.surfaceLevelAt(SR.floorIndex([]),0,0,5),null);
+const gidx=SR.floorIndex([{cx:0,cy:0,hw:32,hh:16.5,level:1,id:'hf',group:'H'},{cx:0,cy:0,hw:32,hh:16.5,level:0,id:'gr',group:''}]);
+eq('поверхня: без skip береться підлога будинку (рівень 1)',SR.surfaceLevelAt(gidx,0,0,1),1);
+eq('поверхня: підлога своєї групи пропускається -> земля навколо (рівень 0)',SR.surfaceLevelAt(gidx,0,0,1,f=>f.group==='H'),0);
+eq('поверхня: пропущено все, точка лежала на своїй підлозі -> земля (0)',SR.surfaceLevelAt(gidx,0,0,1,()=>true),0);
+eq('поверхня: пропущено все, але точка поза підлогами -> null',SR.surfaceLevelAt(gidx,500,0,1,()=>true),null);
 ctx.shLevels=new Map();
 ctx.project.layers=[{id:'A',level:0},{id:'U',level:1}];
 mk(0,0,100); ctx.project.placements=[];

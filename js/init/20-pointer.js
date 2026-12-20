@@ -67,6 +67,15 @@
           if(p && p.locked){ p = null; }
           if(p){
               var b = placementBBox(p);
+              if(p.shadowOf && p.isoPts){
+                  var ivi = isoVertexHit(e.clientX-r.left, e.clientY-r.top, p);
+                  if(ivi >= 0){ mode = 'resizeShadowIso'; resizeData = { target:p, idx:ivi }; pushUndo(); return; }
+                  if(wpt.x>=b.x0 && wpt.x<=b.x1 && wpt.y>=b.y0 && wpt.y<=b.y1){ mode='dragMove'; dragTarget=p; dragOrigin={x:p.x,y:p.y}; startWorldPt=wpt; pushUndo(); return; }
+                  p = null;
+              }
+          }
+          if(p){
+              var b = placementBBox(p);
               if(rotatingId === p.id){
                   var hRotEl = document.getElementById('hRot');
                   var hrRect = { left: parseFloat(hRotEl.style.left), top: parseFloat(hRotEl.style.top) };
@@ -310,6 +319,12 @@
       newSkew = Math.max(-3, Math.min(3, newSkew));
       skewData.target.skewX = newSkew;
       scheduleRender(); return;
+    }
+    if(mode==='resizeShadowIso' && resizeData){
+      var wsi = screenToPlace(e.clientX-r.left, e.clientY-r.top), tsi = resizeData.target;
+      var psi = tsi.isoPts.map(function(o){ return { x:tsi.x + o.x, y:tsi.y + o.y }; });
+      psi[resizeData.idx] = { x:px(wsi.x), y:px(wsi.y) };
+      isoShadowRefresh(tsi, psi); scheduleRender(); return;
     }
     if(mode==='resizePolyVertex' && resizeData){
       var wpv = screenToPlace(e.clientX-r.left, e.clientY-r.top);
