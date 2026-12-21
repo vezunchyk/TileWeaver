@@ -3,6 +3,7 @@
 
   function colMultiAct(a){
     var ids=Object.keys(colMulti);
+    if(a!=='clr' && !showCollisions){ toast('Колізії приховані'); return; } // приховане недоступне жодній дії
     if(a==='all'){ project.collisions.forEach(function(c){ if((c.level||0)===curCollLevel() && !c.locked) colMulti[c.id]=1; }); }
     else if(a==='clr'){ colMulti={}; }
     else if(!ids.length){ toast('Нічого не виділено'); return; }

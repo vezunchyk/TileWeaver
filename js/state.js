@@ -3,15 +3,15 @@
 
 /* Оголошення всіх змінних верхнього рівня (були «підняті» в єдиному скрипті). Присвоєння — на місцях, у порядку запуску.
    Завдяки цьому жоден код, що спрацює між завантаженням файлів, не отримає ReferenceError. */
-var ACTIVE_KEY, AUTOTILE_DIRS, AUTOTILE_SLOTS, BLANK_PNG, DIRS, EDGE_ANCHOR_LABELS, EYE_BTN_HTML;
+var ACTIVE_KEY, BLANK_PNG, DIRS, EDGE_ANCHOR_LABELS, EYE_BTN_HTML;
 var FM_PREV_SIZES, FM_ZOOM_MAX, FM_ZOOM_MIN, IDB_NAME, IDB_STORE, IDX_KEY, IMG_PREFIX, ISO_ASYM_BASE;
 var ISO_ASYM_COL, ISO_ASYM_MASK_H, ISO_ASYM_MASK_RUNS, ISO_ASYM_MASK_W, ISO_ASYM_ROW, ISO_ASYM_TILE_COL;
 var ISO_ASYM_TILE_ROW, ISO_PIXEL_BASE, ISO_PIXEL_MASK_H, ISO_PIXEL_MASK_RUNS, ISO_PIXEL_MASK_W, LAYER_Z_STEP;
 var LP_ZOOM_MAX, LP_ZOOM_MIN, MINIMAP_CSS_SIZE, PANEL_ACTION_ICONS, PANEL_ACTION_NAMES, PANEL_DEFAULT_ORDER;
 var PERF, PIVOT_PAD, PV_ACTOR, PV_H, PV_HALF_W, SH_DIRS, SPAWN_R, THRESH, TILE_H, TILE_W, activeFolderId;
 var activeTileId, addTileBtn, alphaCache, animPlay, animStartTime, animTapTarget, animTickTimer, animUiOn;
-var areaSelect, autotileEditingId, autotileEditingSlots, autotileEditorModal, autotileGrid3x3;
-var autotileGroupsList, autotileListModal, autotilePickerTarget, autotileTilePickerGrid;
+var areaSelect, autotileDraft, autotileEditingId, autotileEditorModal, autotileMats, autotileSlotsGrid;
+var autotileGroupsList, autotileListModal, autotilePickerTarget, autotilePickerTitle, autotileTilePickerGrid;
 var autotileTilePickerModal, canvas, clipboard, cloneAnchor, cloneBlockH, cloneBlockW, cloneCount, cloneDir;
 var dragShapeOrigins; // колізії/області групи, що їдуть разом із тайлами при перетягуванні всієї групи (js/tools/collision.js: groupShapeOrigins)
 var toolArea, areaMode, areaDraft, areaSelId, areaDrag, showAreas, areaIdCounter;

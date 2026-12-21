@@ -324,7 +324,7 @@
     project.collisions = data.collisions || [];
     project.areas = data.areas || []; // старі проєкти (до появи областей) не мають цього поля
     project.spawns = data.spawns || []; // старі проєкти (до появи точок спавну) просто не мають цього поля
-    project.autotileGroups = data.autotileGroups || [];
+    project.autotileGroups = (data.autotileGroups || []).filter(function(g){ return g && g.v === 2; }); // старі групи з 8 слотів прибрано
     project.layers = (data.layers && data.layers.length) ? data.layers : [{id:'default', name:t('layerDefaultName')+' 1', visible:true, locked:false, level:0, baseZ:LAYER_Z_STEP}];
     project.layers.forEach(function(l, idx){
       if(typeof l.baseZ !== 'number'){ l.baseZ = (idx+1)*LAYER_Z_STEP; }

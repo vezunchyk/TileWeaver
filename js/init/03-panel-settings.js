@@ -38,15 +38,13 @@
   });
   document.getElementById('autotileEditorSave').addEventListener('click', function(){
     var name = document.getElementById('autotileGroupName').value.trim() || 'Група';
-    var required = ['TL','TR','BR','BL','N','E','S','W'];
-    var missing = required.filter(function(k){ return !autotileEditingSlots[k]; });
-    if(missing.length){ toast(t('toastFillCorners').replace('{n}', missing.length)); return; }
-    var g = {
-      id: autotileEditingId || ('at_'+Date.now()),
-      name: name, gridType: 'iso',
-      corners: { TL:autotileEditingSlots.TL, TR:autotileEditingSlots.TR, BR:autotileEditingSlots.BR, BL:autotileEditingSlots.BL },
-      edges: { N:autotileEditingSlots.N, E:autotileEditingSlots.E, S:autotileEditingSlots.S, W:autotileEditingSlots.W }
-    };
+    var d = autotileDraft;
+    if(!d.base || !d.over){ toast('Вибери основу й накладку'); return; }
+    if(d.base === d.over){ toast('Основа й накладка мають бути різні'); return; }
+    var miss = AutotileCore.missingSlots({ t:d.t });
+    if(miss.length){ toast('Бракує переходів: ' + miss.length); return; }
+    var g = { id: autotileEditingId || ('at_'+Date.now()), v:2, name:name, base:d.base, over:d.over, t:{} };
+    AutotileCore.SLOT_KEYS.forEach(function(k){ g.t[k] = d.t[k]; });
     if(autotileEditingId){
       var idx = project.autotileGroups.findIndex(function(x){return x.id===autotileEditingId;});
       if(idx>=0) project.autotileGroups[idx] = g; else project.autotileGroups.push(g);

@@ -79,12 +79,11 @@
     // Видаляємо розміщення на карті, потім самі тайли
     project.placements = project.placements.filter(function(p){ return !delTiles[p.tileId]; });
     Object.keys(delTiles).forEach(function(tid){ delete project.tiles[tid]; });
-    // Прибираємо видалені тайли з груп автотайлінгу
+    // Прибираємо видалені тайли з груп автотайлінгу (група стає неповною — у списку вона позначена ⚠)
     (project.autotileGroups || []).forEach(function(g){
-      ['corners','edges'].forEach(function(k){
-        if(!g[k]) return;
-        Object.keys(g[k]).forEach(function(slot){ if(delTiles[g[k][slot]]) g[k][slot] = null; });
-      });
+      if(delTiles[g.base]) g.base = null;
+      if(delTiles[g.over]) g.over = null;
+      Object.keys(g.t || {}).forEach(function(slot){ if(delTiles[g.t[slot]]) g.t[slot] = null; });
     });
     // Видаляємо самі папки
     project.tileFolders = project.tileFolders.filter(function(x){ return !delFolders[x.id]; });

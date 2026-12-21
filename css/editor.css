@@ -69,6 +69,12 @@
   .autotile-tile-thumb{ width:52px; height:52px; background-size:cover; background-position:center; border:1px solid var(--line); border-radius:3px; cursor:pointer; }
   .autotile-group-row{ display:flex; align-items:center; gap:8px; padding:8px; background:var(--panel2); border-radius:4px; }
   .autotile-group-row span{ flex:1; }
+  .autotile-slot{ display:flex; flex-direction:column; align-items:center; gap:2px; cursor:pointer; min-width:0; }
+  .autotile-slot-img{ width:100%; aspect-ratio:2; background:var(--panel2); border:1px solid var(--line); border-radius:3px; background-size:contain; background-repeat:no-repeat; background-position:center; image-rendering:pixelated; display:flex; align-items:center; justify-content:center; font-size:16px; color:var(--text-dim,#666); }
+  .autotile-slot.empty .autotile-slot-img{ border-color:var(--danger,#c44); }
+  .autotile-slot-cap{ font-size:9px; color:var(--text-dim,#888); max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .autotile-mat .autotile-slot-img{ width:96px; }
+  .autotile-mat .autotile-slot-cap{ font-size:11px; }
   #mapCanvas{ position:absolute; top:0; left:0; image-rendering:pixelated; image-rendering:crisp-edges; }
   #emptyState{ position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); text-align:center; color:var(--dim); max-width:260px; line-height:1.5; font-size:12px; }
   #emptyState .amber{ color:var(--amber); }

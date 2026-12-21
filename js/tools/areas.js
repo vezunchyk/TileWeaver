@@ -20,6 +20,7 @@
   }
   // Під пальцем може бути кілька областей (мала всередині великої) — обираємо найменшу за площею bbox.
   function hitTestArea(wx, wy){
+    if(!showAreas) return null; // приховані області (кнопка «Область») недосяжні для інструментів
     var best = null, bestA = Infinity;
     for(var i=0;i<project.areas.length;i++){
       var s = project.areas[i];

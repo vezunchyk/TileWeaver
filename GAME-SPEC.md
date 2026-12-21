@@ -29,7 +29,7 @@
   - `tag`, `folderId` — для класу малювання (розділ 4).
   - `autoShadow` — прапорець редактора (тінь створюється в редакторі як окреме розміщення).
 - `tileFolders` — `[{ id, name, parentId, tag }]`.
-- `placements` — розміщення на карті: `id, tileId, x, y, z, layerId, level, scaleX, scaleY, flipX, flipY, rotation, skewX, tag, group, floor, isRoof, shadowOf, animFrame`. `level` — РІВЕНЬ шару розміщення (експорт вписує його сам); `z` на порядок не впливає.
+- `placements` — розміщення на карті: `id, tileId, x, y, z, layerId, level, scaleX, scaleY, flipX, flipY, rotation, skewX, tag, group, floor, isRoof, shadowOf, animFrame` (+ службові поля редактора, які гра ігнорує: `atSrc` — автотайлінг, `isoPts`/`isoHandles`/`isoRings`/`shadowCfg` — форма тіні). `level` — РІВЕНЬ шару розміщення (експорт вписує його сам); `z` на порядок не впливає.
 - `layers` — `[{ id, name, visible, level, baseZ }]`. `level` (ціле, може бути від'ємним) — головний ключ порядку малювання. `visible:false` — шар у грі не малюється (рішення гри; еталон так і робить).
 - `collisions` — `[{ id, shape, type, level, toLevel, group, … }]`:
   - `shape`: `rect` (`x0,y0,x1,y1`), `circle` (`x,y,r`), `poly` (`pts:[{x,y}]`).

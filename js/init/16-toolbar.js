@@ -30,7 +30,9 @@
   document.getElementById('btnUndo').addEventListener('click', undo);
   document.getElementById('btnRedo').addEventListener('click', redo);
   document.getElementById('gridToggle').addEventListener('click', function(e){ showGrid=!showGrid; e.currentTarget.classList.toggle('active', showGrid); render(); });
-  document.getElementById('colViewToggle').addEventListener('click', function(e){ showCollisions=!showCollisions; e.currentTarget.classList.toggle('active', showCollisions); render(); });
+  document.getElementById('colViewToggle').addEventListener('click', function(e){ showCollisions=!showCollisions; e.currentTarget.classList.toggle('active', showCollisions);
+    if(!showCollisions){ if(selected && (selected.type==='collision' || selected.type==='spawn')) selected=null; colMulti={}; if(typeof buildModeBar==='function') buildModeBar(); } // сховані колізії й спавни більше не виділені
+    render(); });
   document.getElementById('snapToggle').addEventListener('click', function(e){ snapOn=!snapOn; e.currentTarget.classList.toggle('active', snapOn); });
   document.getElementById('zoomIn').addEventListener('click', function(){ view.zoom=Math.min(32, view.zoom*1.2); render(); });
   document.getElementById('zoomOut').addEventListener('click', function(){ view.zoom=Math.max(0.15, view.zoom/1.2); render(); });

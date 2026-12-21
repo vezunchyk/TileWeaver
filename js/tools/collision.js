@@ -265,7 +265,9 @@
     return out;
   }
 
+  // Прихована (кнопка «Колізії») колізія чи спавн недосяжні для будь-якого інструмента: хіт-тест їх не бачить
   function hitTestCollision(wx, wy){
+    if(!showCollisions) return null;
     var best = null;
     for(var i=0;i<project.collisions.length;i++){
       var s = project.collisions[i], yy = wy;
@@ -279,6 +281,7 @@
     return best;
   } // радіус точки спавну в світових одиницях — і для малювання, і для хіт-тесту тапу
   function hitTestSpawn(wx, wy){
+    if(!showCollisions) return null; // спавни показуються тим самим перемикачем, що й колізії
     var best = null;
     for(var i=0;i<project.spawns.length;i++){
       var sp = project.spawns[i];

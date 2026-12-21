@@ -6,6 +6,6 @@
   // Кнопка «Область» поруч із «Сітка / Колізії»: увімкнена — області видно, вимкнена — ховаються
   document.getElementById('areaViewToggle').addEventListener('click', function(e){
     showAreas = !showAreas; e.currentTarget.classList.toggle('active', showAreas);
-    if(!showAreas && tool==='area'){ areaSelId = null; }
+    if(!showAreas){ areaSelId = null; if(tool==='area' && typeof buildModeBar==='function') buildModeBar(); } // приховані області більше не виділені
     render();
   });

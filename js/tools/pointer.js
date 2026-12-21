@@ -49,7 +49,7 @@
       else if(mode==='drawShape' && drawingShape && drawingShape.sel){
         var rx0=Math.min(drawingShape.x0,drawingShape.x1), rx1=Math.max(drawingShape.x0,drawingShape.x1), ry0=Math.min(drawingShape.y0,drawingShape.y1), ry1=Math.max(drawingShape.y0,drawingShape.y1);
         if(rx1-rx0<6 && ry1-ry0<6){ var hc=hitTestCollision(drawingShape.x0,drawingShape.y0); if(hc && !hc.locked){ if(colMulti[hc.id]) delete colMulti[hc.id]; else colMulti[hc.id]=1; } }
-        else { project.collisions.forEach(function(c){ if(c.locked || (c.level||0)!==curCollLevel()) return; var bb=collisionBBox(c); if(bb.x1>=rx0 && bb.x0<=rx1 && bb.y1>=ry0 && bb.y0<=ry1) colMulti[c.id]=1; }); }
+        else if(showCollisions){ project.collisions.forEach(function(c){ if(c.locked || (c.level||0)!==curCollLevel()) return; var bb=collisionBBox(c); if(bb.x1>=rx0 && bb.x0<=rx1 && bb.y1>=ry0 && bb.y0<=ry1) colMulti[c.id]=1; }); }
         drawingShape=null; buildModeBar(); render();
       }
       else if(mode==='drawShape' && drawingShape && moved){
