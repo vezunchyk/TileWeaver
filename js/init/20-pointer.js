@@ -23,7 +23,8 @@
       startPt = {x:e.clientX, y:e.clientY}; moved=false;
       var r = wrap.getBoundingClientRect();
       var wpt = screenToPlace(e.clientX-r.left, e.clientY-r.top);
-      if(tool === 'pan' && pivotMarkerDown(e, r)){ mode = 'pivotDrag'; return; } // маркер pivot / точка сортування
+      var shHandleDown = false; if(tool === 'pan' && selected && selected.type === 'placement'){ var shEd = placementById(selected.id); shHandleDown = !!(shEd && shEd.shadowOf && !shEd.locked && isoVertexHit(e.clientX-r.left, e.clientY-r.top, shEd) >= 0); } // ручка контуру тіні головніша за маркер pivot
+          if(!shHandleDown && tool === 'pan' && pivotMarkerDown(e, r)){ mode = 'pivotDrag'; return; } // маркер pivot / точка сортування
 
       animTapTarget = (tool === 'pan') ? hitTestPlacement(wpt.x, wpt.y) : null;
       if(tool === 'shadow'){ mode = 'tapPending'; return; } // тап = вибір обʼєкта, перетяг = камера
@@ -69,7 +70,7 @@
               var b = placementBBox(p);
               if(p.shadowOf){
                   var ivi = isoVertexHit(e.clientX-r.left, e.clientY-r.top, p);
-                  if(ivi >= 0){ mode = 'resizeShadowIso'; var iem = shadowEditModel(p); resizeData = { target:p, idx:ivi, base:iem.pts, hid:iem.hid }; pushUndo(); return; }
+                  if(ivi >= 0){ mode = 'resizeShadowIso'; var iem = shadowEditModel(p); resizeData = { target:p, idx:ivi, base:iem.pts, hid:iem.hid, rings:iem.rings }; pushUndo(); return; }
                   if(p.isoPts){
                       if(wpt.x>=b.x0 && wpt.x<=b.x1 && wpt.y>=b.y0 && wpt.y<=b.y1){ mode='dragMove'; dragTarget=p; dragOrigin={x:p.x,y:p.y}; startWorldPt=wpt; pushUndo(); return; }
                       p = null;
@@ -324,7 +325,7 @@
     }
     if(mode==='resizeShadowIso' && resizeData){
       var wsi = screenToPlace(e.clientX-r.left, e.clientY-r.top), tsi = resizeData.target;
-      isoShadowRefresh(tsi, shadowDragPts(resizeData.base, resizeData.hid, resizeData.idx, px(wsi.x), px(wsi.y)), resizeData.hid); scheduleRender(); return;
+      isoShadowRefresh(tsi, shadowDragPts(resizeData.base, resizeData.hid, resizeData.idx, resizeData.rings, px(wsi.x), px(wsi.y)), resizeData.hid, resizeData.rings); scheduleRender(); return;
     }
     if(mode==='resizePolyVertex' && resizeData){
       var wpv = screenToPlace(e.clientX-r.left, e.clientY-r.top);

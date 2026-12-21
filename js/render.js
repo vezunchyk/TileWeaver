@@ -347,10 +347,12 @@
       var ewp = (isSingleSel && p.shadowOf && !p.locked) ? shadowEditPts(p) : null;
       if(ewp){
         // форма тіні: контур і вершини, які тягнуться, як у колізії-багатокутнику
-        var iq = ewp.map(function(o){ return worldToScreen(o.x, o.y); });
-        ctx.setLineDash([]); ctx.beginPath();
-        iq.forEach(function(q, i){ if(i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); });
-        ctx.closePath(); ctx.strokeStyle = '#e8c14a'; ctx.lineWidth = 2; ctx.stroke();
+        var iq = ewp.map(function(o){ var q = worldToScreen(o.x, o.y); return { x:q.x, y:q.y, r:o.r }; });
+        ctx.setLineDash([]); ctx.strokeStyle = '#e8c14a'; ctx.lineWidth = 2;
+        var ringsDrawn = {}; // кожна частина тіні — окремий замкнений контур
+        iq.forEach(function(q){ if(ringsDrawn[q.r]) return; ringsDrawn[q.r] = true; ctx.beginPath();
+          iq.filter(function(z){ return z.r === q.r; }).forEach(function(z, i){ if(i) ctx.lineTo(z.x, z.y); else ctx.moveTo(z.x, z.y); });
+          ctx.closePath(); ctx.stroke(); });
         iq.forEach(function(q){ ctx.beginPath(); ctx.arc(q.x, q.y, 9, 0, Math.PI*2); ctx.fillStyle = '#e8c14a'; ctx.fill(); ctx.strokeStyle = '#1a1a14'; ctx.lineWidth = 2; ctx.stroke(); });
       }
       ctx.restore();
