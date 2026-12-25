@@ -400,7 +400,9 @@
       var ga = gridAnchorOffset(tile);
       cand.push({ p:p, ax:p.x + ga.x, ay:p.y + ga.y, level:layerInfoOf(p.layerId).level });
     });
-    var pairs = [], seen = {};
+    var pairs = [], seen = {}, G = 64, grid = new Map();
+    cand.forEach(function(r){ var k = Math.floor(r.ax/G)+','+Math.floor(r.ay/G), l = grid.get(k); if(!l) grid.set(k, l=[]); r.n = grid.n = (grid.n||0)+1; l.push(r); });
+    function near(box){ var out=[]; for(var gx=Math.floor((box.x0-8)/G); gx<=Math.floor((box.x1+8)/G); gx++) for(var gy=Math.floor((box.y0-8)/G); gy<=Math.floor((box.y1+8)/G); gy++){ var l=grid.get(gx+','+gy); if(l) for(var i=0;i<l.length;i++) out.push(l[i]); } return out.sort(function(a,b){ return a.n-b.n; }); }
     shadows.forEach(function(S){
       var par = map[S.shadowOf]; if(!par || !S.shadowCfg || S.shadowCfg.shape === 'diamond' || S.shadowCfg.shape === 'circle') return;
       var skip = {}; skip[par.id] = 1; (S.shadowMembers || []).forEach(function(id){ skip[id] = 1; });
@@ -408,7 +410,7 @@
       cols.forEach(function(k){
         if(k.box.x1 < sb.x0 || k.box.x0 > sb.x1 || k.box.y1 < sb.y0 || k.box.y0 > sb.y1) return;
         var best = null, bd = 1e9, bx = (k.box.x0 + k.box.x1) / 2, by = k.box.y1;
-        cand.forEach(function(r){
+        near(k.box).forEach(function(r){
           if(skip[r.p.id] || r.level !== k.level || (par.group && r.p.group === par.group)) return; // свій будинок тінь не затінює
           if(r.ax < k.box.x0 - 8 || r.ax > k.box.x1 + 8 || r.ay < k.box.y0 - 8 || r.ay > k.box.y1 + 8) return;
           var d = Math.abs(r.ax - bx) + Math.abs(r.ay - by); if(d < bd){ bd = d; best = r; }
