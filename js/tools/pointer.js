@@ -53,7 +53,8 @@
         drawingShape=null; buildModeBar(); render();
       }
       else if(mode==='drawShape' && drawingShape && moved){
-        if(tool==='collision'){
+        if(tool==='hill'){ twHillTap(wpt); }
+        else if(tool==='collision'){
           pushUndo();
           var newColl = null;
           if(drawingShape.shape==='rect'){

@@ -58,6 +58,9 @@
   }
 
   function renderCore(){
+    renderCoreBase(); twHillOverlay();
+  }
+  function renderCoreBase(){
     var r = wrapRectCache || (wrapRectCache = wrap.getBoundingClientRect());
     var zFloor = Math.sqrt(Math.max(1, r.width*r.height)/12000000); if(view.zoom < zFloor) view.zoom = zFloor; // offCanvas ≤ ~12 Мп
     syncShadows();

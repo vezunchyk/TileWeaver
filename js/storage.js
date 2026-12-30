@@ -197,7 +197,7 @@
       placementsOut = placementsOut.concat(overlaysForExport(lvById)); // тінь на сусідніх обʼєктах: готові накладки
     }
     var outData = { version:6, id:project.id, name:project.name, gridType:project.gridType, cellSize:project.cellSize, gridOver:project.gridOver!==false, lightDir:project.lightDir||'se', gridColor:project.gridColor||'#5a6446',
-      tiles:tilesOut, placements:placementsOut, collisions:project.collisions, areas:project.areas||[], spawns:project.spawns, heights:project.heights,
+      tiles:tilesOut, placements:placementsOut, collisions:project.collisions, areas:project.areas||[], spawns:project.spawns, heights:project.heights, hillSets:project.hillSets,
       layers:project.layers, activeLayerId:project.activeLayerId, autotileGroups:project.autotileGroups,
       tileFolders:project.tileFolders };
     // Колізії кадрів (frames[i].collisions у тайлах) — похідні дані для гри: світові форми кожного кадру кожного
@@ -323,6 +323,7 @@
     project.placements = data.placements || [];
     project.collisions = data.collisions || [];
     project.heights = data.heights; activeHeight = 0;
+    project.hillSets = data.hillSets || []; twHillReset(); twHill.last = null;
     project.areas = data.areas || []; // старі проєкти (до появи областей) не мають цього поля
     project.spawns = data.spawns || []; // старі проєкти (до появи точок спавну) просто не мають цього поля
     project.autotileGroups = (data.autotileGroups || []).filter(function(g){ return g && g.v === 2; }); // старі групи з 8 слотів прибрано

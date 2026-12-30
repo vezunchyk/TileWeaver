@@ -15,7 +15,7 @@
   THRESH = 8;
 
     wrap.addEventListener('pointerdown', function(e){
-    if(e.target.closest && e.target.closest('#selPanel, #shadowPanel, #floorBar, #heightBar')) return;
+    if(e.target.closest && e.target.closest('#selPanel, #shadowPanel, #floorBar, #heightBar, #hillPanel')) return;
     animTapTarget = null; // другий палець (щипок) скасовує тап
     try{ wrap.setPointerCapture(e.pointerId); }catch(err){}
     pointers.set(e.pointerId, {x:e.clientX,y:e.clientY});
@@ -27,7 +27,7 @@
           if(!shHandleDown && tool === 'pan' && pivotMarkerDown(e, r)){ mode = 'pivotDrag'; return; } // маркер pivot / точка сортування
 
       animTapTarget = (tool === 'pan') ? hitTestPlacement(wpt.x, wpt.y) : null;
-      if(tool === 'shadow'){ mode = 'tapPending'; return; } // тап = вибір обʼєкта, перетяг = камера
+      if(tool === 'shadow' || tool === 'hill'){ mode = 'tapPending'; return; } // тап = вибір обʼєкта, перетяг = камера
       if(tool === 'area' && areaPointerDown(e, wpt, r)){ mode = null; return; } // «Область»: малювання/перетяг/ручки (js/tools/areas.js)
       // 1. ВИДІЛЕННЯ РАМКОЮ (МАЄ БУТИ ПЕРШИМ)
       if (tool === 'select') {
