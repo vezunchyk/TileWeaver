@@ -42,6 +42,7 @@ function twEditHeight(){
   }
   saveActiveProject(); buildFloorBar(); render();
 }
+function twRefreshHeightBtn(){ var b = document.getElementById('pvHeightBtn'); if(b) b.textContent = 'Висота ' + pvs.h; }
 function buildHeightBar(){
   var bar = document.getElementById('heightBar');
   if(!bar){ bar = document.createElement('div'); bar.id = 'heightBar'; wrap.appendChild(bar); }
@@ -71,7 +72,7 @@ function twUpdateHeightByZones(){
     var z = zs[i];
     if((z.level || 0) !== pvs.level || twH(z) !== pvs.h || z.toH === pvs.h || !pvShapeHas(z, pvs.x, pvs.y)) continue;
     if(pvs.hz && z.toH === pvs.hzFrom) continue;
-    pvs.hzFrom = pvs.h; pvs.h = z.toH; pvs.hz = z.id;
+    pvs.hzFrom = pvs.h; pvs.h = z.toH; pvs.hz = z.id; twRefreshHeightBtn();
     return;
   }
 }

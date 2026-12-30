@@ -257,6 +257,7 @@
     var hbar = document.getElementById('heightBar'); if(hbar) hbar.style.display = on ? 'none' : 'flex';
     if(btn) btn.classList.toggle('active', on);
     if(fb) fb.style.display = on ? '' : 'none';
+    var hb = document.getElementById('pvHeightBtn'); if(hb){ hb.style.display = on ? '' : 'none'; twRefreshHeightBtn(); }
     if(on){
       var al = getLayer(project.activeLayerId); pvs.level = SortRules.layerLevel(al); pvRefreshFloorBtn();
       pvs.savedTool = tool; tool = 'pan'; selected = null;

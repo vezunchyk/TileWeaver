@@ -10,6 +10,11 @@
     pvRefreshFloorBtn();
     render();
   });
+  document.getElementById('pvHeightBtn').addEventListener('click', function(){
+    var hs = twHeightList(), i = hs.indexOf(pvs.h);
+    pvs.h = hs[(i + 1) % hs.length]; pvs.hz = null;
+    twRefreshHeightBtn(); render();
+  });
   pvs.collide = false;
   document.getElementById('pvCollBtn').addEventListener('click', function(){
     pvs.collide = !pvs.collide;
