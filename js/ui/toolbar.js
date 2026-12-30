@@ -33,7 +33,7 @@
       });
       var colTypeSep = document.createElement('span'); colTypeSep.style.cssText='align-self:center;opacity:.4;padding:0 2px;'; colTypeSep.textContent='│';
       modeBar.appendChild(colTypeSep);
-      [['solid','⛊ Звичайна'],['trigger','🚪 Тригер'],['floorTransition','🪜 Перехід']].forEach(function(m){
+      [['solid','⛊ Звичайна'],['trigger','🚪 Тригер'],['floorTransition','🪜 Перехід'],['heightTransition','⇅ Висота']].forEach(function(m){
         var b=document.createElement('button'); b.textContent=m[1];
         b.className = collisionType===m[0] ? 'active' : '';
         b.title = 'Тип нових колізій, які ти намалюєш далі';

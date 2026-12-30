@@ -30,7 +30,7 @@
   function layerLevel(l){ return (l && typeof l.level === 'number' && isFinite(l.level)) ? l.level : 0; }
 
   function compare(a, b){
-    return (a.level - b.level) || (a.cls - b.cls) || (a.y - b.y) || (a.li - b.li) || (a.n - b.n);
+    return (a.level - b.level) || (a.cls - b.cls) || (a.y - b.y) || ((a.h || 0) - (b.h || 0)) || (a.li - b.li) || (a.n - b.n);
   }
   function sortItems(items){ return items.sort(compare); }
 

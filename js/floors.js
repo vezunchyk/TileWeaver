@@ -23,6 +23,7 @@ function curCollLevel(){ return collisionLevel !== null ? collisionLevel : SortR
 // Нові тайли активної групи отримують групу й активний поверх (дах — з прапорцем isRoof).
 // Без активної групи тайл лишається без групи й без поверху; при копіюванні (src) він бере групу/поверх джерела.
 function stampFloor(np, src){
+  twStampHeight(np, src);
   // Копія/вставка/штамп тайла, що вже має групу, лишається у СВОЇЙ групі (у вставці це новa група з ремапу) — активна група її не перезаписує
   if(src && src.group != null){ if(src.floor != null) np.floor = src.floor; if(src.isRoof) np.isRoof = true; return np; }
   if(activeGroup){ np.group = activeGroup; np.floor = editFloor; if(editRoof) np.isRoof = true; else delete np.isRoof; }
@@ -101,6 +102,7 @@ function buildFloorBar(){
   btn('+', false, off ? 'Спершу обери групу' : 'Новий поверх', function(){ setEditFloor(Math.min(15, Math.max(maxFloorUsed(), editFloor) + 1), false); }, off);
   btn('Дах', !off && editRoof, off ? 'Спершу обери групу' : 'Дах (над найвищим поверхом)', function(){ setEditFloor(0, true); }, off);
   btn(floorShow === 'all' ? '👁 Усі' : (floorShow === 'upto' ? '👁 До акт.' : '👁 Лише'), floorShow !== 'all', 'Показ поверхів активної групи: усі / до активного / лише активний', cycleFloorShow);
+  buildHeightBar();
 }
 
 // ---------- Маркер pivot (він же точка сортування) ----------

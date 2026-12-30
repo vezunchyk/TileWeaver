@@ -15,7 +15,7 @@
   THRESH = 8;
 
     wrap.addEventListener('pointerdown', function(e){
-    if(e.target.closest && e.target.closest('#selPanel, #shadowPanel, #floorBar')) return;
+    if(e.target.closest && e.target.closest('#selPanel, #shadowPanel, #floorBar, #heightBar')) return;
     animTapTarget = null; // другий палець (щипок) скасовує тап
     try{ wrap.setPointerCapture(e.pointerId); }catch(err){}
     pointers.set(e.pointerId, {x:e.clientX,y:e.clientY});

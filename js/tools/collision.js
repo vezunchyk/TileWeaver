@@ -300,6 +300,9 @@
       if(g!==null) c.group = g;
       var f = prompt(t('promptEntranceFloor'), (c.floor!=null?c.floor:0));
       if(f!==null){ var fn=parseInt(f); if(!isNaN(fn)) c.floor = fn; }
+    } else if(c.type==='heightTransition'){
+      var th = twAskHeight('Перехід з висоти ' + twH(c) + '. На яку висоту веде?', (c.toH!=null?c.toH:twH(c)+1));
+      c.toH = th === null ? twH(c) : th; buildFloorBar(); render();
     } else if(c.type==='floorTransition'){
       var g2 = prompt(t('promptGroupHouse'), c.group||'');
       if(g2!==null) c.group = g2;

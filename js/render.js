@@ -371,7 +371,9 @@
     drawAreasOverlay(ctx); // області (фіолетові, з назвами) — окремий перемикач showAreas, див. js/tools/areas.js
 
     if(showCollisions){
+      var heightLabels = [];
       project.collisions.forEach(function(s){
+        if(s.type==='heightTransition' && s.toH != null){ var lb = collisionBBox(s), lc = worldToScreen((lb.x0+lb.x1)/2, (lb.y0+lb.y1)/2); heightLabels.push([twH(s) + '→' + s.toH, lc.x, lc.y]); }
         var isSel = (selected && selected.type==='collision' && selected.id===s.id) || !!colMulti[s.id];
         ctx.globalAlpha = (tool==='collision' && (s.level||0)!==curCollLevel()) ? 0.35 : 1;
         // Колір за типом: звичайна колізія — червоний (як і раніше), тригер — синій,
@@ -379,9 +381,10 @@
         var baseFill = 'rgba(122,46,46,0.35)', baseStroke = '#c94a2a';
         if(s.type==='trigger'){ baseFill = 'rgba(42,90,140,0.35)'; baseStroke = '#2a7ac9'; }
         else if(s.type==='floorTransition'){ baseFill = 'rgba(110,50,150,0.35)'; baseStroke = '#8a3ac9'; }
+        else if(s.type==='heightTransition'){ baseFill = 'rgba(30,140,120,0.35)'; baseStroke = '#2fc4a8'; }
         ctx.fillStyle = isSel ? 'rgba(201,162,39,0.35)' : baseFill;
         ctx.strokeStyle = isSel ? '#c9a227' : baseStroke; ctx.lineWidth = 2;
-        if(s.type==='trigger' || s.type==='floorTransition') ctx.setLineDash([5,4]);
+        if(s.type==='trigger' || s.type==='floorTransition' || s.type==='heightTransition') ctx.setLineDash([5,4]);
         if(s.shape==='circle'){
           var sc = worldToScreen(s.x, s.y);
           ctx.beginPath(); ctx.arc(sc.x, sc.y, s.r*view.zoom, 0, Math.PI*2); ctx.fill(); ctx.stroke();
@@ -407,6 +410,8 @@
         if(s.level){ var lb=collisionBBox(s), lp=worldToScreen((lb.x0+lb.x1)/2,(lb.y0+lb.y1)/2); ctx.fillStyle='#fff'; ctx.font='bold 15px sans-serif'; ctx.fillText('Р'+s.level,lp.x-8,lp.y+5); }
         ctx.globalAlpha = 1;
       });
+      ctx.save(); ctx.setLineDash([]); ctx.font='bold 13px monospace'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.lineWidth=3; ctx.strokeStyle='#000'; ctx.fillStyle='#fff';
+      heightLabels.forEach(function(a){ ctx.strokeText(a[0],a[1],a[2]); ctx.fillText(a[0],a[1],a[2]); }); ctx.restore();
       drawFrameCollisionsOverlay(ctx); // колізії кадрів анімації з тайлів (бірюзові) — див. js/ui/frame-collision.js
       // Точки спавну — прив'язані до того самого перемикача видимості, що й колізії
       // (це теж "невидима в грі розмітка", окрема кнопка show/hide була б зайвою для MVP).

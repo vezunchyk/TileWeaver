@@ -68,7 +68,7 @@
             newColl = {id:'c'+(colIdCounter++), shape:'circle', x:px(drawingShape.x), y:px(drawingShape.y), r:Math.max(2,px(drawingShape.r))};
           }
           if(newColl){
-            newColl.type = collisionType; newColl.level = curCollLevel();
+            newColl.type = collisionType; newColl.level = curCollLevel(); twSetH(newColl, activeHeight);
             project.collisions.push(newColl);
             if(collisionType!=='solid') promptCollisionMeta(newColl);
           }
@@ -121,7 +121,7 @@
             var polyT = opaqueWorldPoly(hitP, collisionMode==='feet');
             var newCollT = polyT ? {id:'c'+(colIdCounter++), shape:'poly', pts:polyT, type:collisionType}
               : {id:'c'+(colIdCounter++), shape:'rect', x0:px(b.x0),y0:px(b.y0),x1:px(b.x1),y1:px(b.y1), type:collisionType};
-            newCollT.level = curCollLevel(); project.collisions.push(newCollT);
+            newCollT.level = curCollLevel(); twSetH(newCollT, activeHeight); project.collisions.push(newCollT);
             if(collisionType!=='solid') promptCollisionMeta(newCollT);
             saveActiveProject();
           }

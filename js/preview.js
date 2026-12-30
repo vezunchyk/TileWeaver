@@ -8,8 +8,8 @@
     var t = project.tiles[p.tileId], ga = t ? gridAnchorOffset(t, hasVariableFrames(t) ? tileFrameAt(t, getAnimFrameIndex(t, p)) : undefined) : {x:0,y:0};
     // Тайл з увімкненим розрізом на 2 частини (2 точки сортування): для вибору/порівняння «цілого» розміщення береться середина A-B;
     // під час малювання кожна частина сортується окремо зі своїм y (див. pvPushItems). Без розрізу та з кадрами різної ширини — як раніше.
-    if(t && t.sortLine && SortRules.lineActive(t) && !hasVariableFrames(t)){ var lw = pvLineWorld(p); if(lw) return SortRules.lineMidY(lw); }
-    return p.y + ga.y; // лінія сортування = Y точки привʼязки (pivot), як у Unity
+    if(t && t.sortLine && SortRules.lineActive(t) && !hasVariableFrames(t)){ var lw = pvLineWorld(p); if(lw) return SortRules.lineMidY(lw) + (p.h || 0) * 16; }
+    return p.y + ga.y + (p.h || 0) * 16; // лінія сортування = Y точки привʼязки (pivot), як у Unity
   }
   // Геометрія малювання розміщення (ті самі числа, що в render()): pivot у світі, розмір, поворот/віддзеркалення/нахил
   function pvPlacementGeom(p){
@@ -58,13 +58,13 @@
   // Рівень тіні береться з підлоги під нею (shLevels, див. updateShadowLevels), а не з шару; нема запису — рівень шару
   function shLevelOf(p, d){ if(!p.shadowOf || typeof shLevels === 'undefined' || !shLevels) return d; var v = shLevels.get(p.id); return v === undefined ? d : v; }
   function pvLevelOf(p){ return shLevelOf(p, layerInfoOf(p.layerId).level); }
-  function drawItem(p, n){ var inf = layerInfoOf(p.layerId); return { p:p, cls:drawClass(p), level:shLevelOf(p, inf.level), li:inf.li, y:(p.shadowOn !== undefined ? p.shadowY : pvSy(p)), n:n }; }
+  function drawItem(p, n){ var inf = layerInfoOf(p.layerId); return { p:p, cls:drawClass(p), level:shLevelOf(p, inf.level), h:(p.h || 0), li:inf.li, y:(p.shadowOn !== undefined ? p.shadowY : pvSy(p)), n:n }; }
   // Додає в items елемент сортування розміщення; тайл з розрізом на 2 частини дає ДВА елементи (ліва/права частина) зі своїм y кожен
   function pvPushItems(items, p, n){
     var lw = pvLineWorld(p), it = drawItem(p, n);
     if(!lw){ items.push(it); return; }
     var ys = SortRules.linePartYs(project.tiles[p.tileId].sortLine, lw);
-    for(var k = 0; k < 2; k++) items.push({ p:SortRules.partWrap(p, k), cls:it.cls, level:it.level, li:it.li, y:ys[k], n:n });
+    for(var k = 0; k < 2; k++) items.push({ p:SortRules.partWrap(p, k), cls:it.cls, level:it.level, h:it.h, li:it.li, y:ys[k] + (p.h || 0) * 16, n:n });
   }
   function drawSortBegin(){
     dcMemo = new Map(); lvMemo = new Map();
@@ -136,7 +136,7 @@
       pvPushItems(items, p, n++);                                // тайл з розрізом на 2 частини дає два елементи
     });
     // Персонаж — звичайний СТОЯЧИЙ елемент свого рівня: лінія сортування = Y ніг. При повній рівності малюється після об'єктів.
-    items.push({ p:PV_ACTOR, cls:SortRules.CLS.STAND, level:pvs.level, li:1e9, y:pvs.y, n:n });
+    items.push({ p:PV_ACTOR, cls:SortRules.CLS.STAND, level:pvs.level, h:(pvs.h || 0), li:1e9, y:pvs.y + (pvs.h || 0) * 16, n:n });
     SortRules.sortItems(items);
     var out = items.map(function(it){ return it.p; });
     // Що закриває персонажа: перші тайли ПІСЛЯ нього, що його перекривають (підлоги його рівня й нижче не рахуємо).
@@ -150,7 +150,7 @@
       var tq = project.tiles[q.tileId];
       cover.push((tq && tq.name ? tq.name : q.tileId) + ' (рівень ' + pvLevelOf(q) + ', Y ' + Math.round(pvSy(q)) + ')');
     }
-    pvs.info = 'Ноги: ' + Math.round(pvs.x) + ', ' + Math.round(pvs.y) + ' · рівень ' + pvs.level
+    pvs.info = 'Ноги: ' + Math.round(pvs.x) + ', ' + Math.round(pvs.y) + ' · рівень ' + pvs.level + ' · висота ' + pvs.h
       + (pvs.inside.length ? ' · у будинку ' + pvs.inside.join(', ') : ' · поза будинком')
       + '\n' + (cover.length ? 'Закриває: ' + cover.join('; ') : 'Нічого не закриває');
     // Персонаж ЗА групою (її тайл після нього в порядку малювання й перекриває його) -> обʼєкти цієї групи вищого рівня й дах прозоріють
@@ -185,10 +185,10 @@
   var PV_FOOT = [[0,0],[8,0],[-8,0],[0,4],[0,-4],[5.6,2.8],[-5.6,2.8],[5.6,-2.8],[-5.6,-2.8]];
   function pvColliders(){
     var lv = pvs.level, out = [];
-    project.collisions.forEach(function(s){ if((s.type || 'solid') !== 'solid') return; if((s.level || 0) !== lv) return; out.push(s); });
+    project.collisions.forEach(function(s){ if((s.type || 'solid') !== 'solid') return; if((s.level || 0) !== lv || twH(s) !== pvs.h) return; out.push(s); });
     if(typeof twFrameCollWorld === 'function'){ // колізії поточного кадру анімованих обʼєктів (двері тощо)
       project.placements.forEach(function(p){
-        var tile = project.tiles[p.tileId]; if(!twTileHasFrameColl(tile) || p.isRoof || pvLevelOf(p) !== lv) return;
+        var tile = project.tiles[p.tileId]; if(!twTileHasFrameColl(tile) || p.isRoof || pvLevelOf(p) !== lv || twH(p) !== pvs.h) return;
         var fi = getAnimFrameIndex(tile, p); if(!tile.frames[fi]) fi = 0;
         (tile.frames[fi].collisions || []).forEach(function(c){ var w = twFrameCollWorld(c, p, tile, fi); if(w && (w.type || 'solid') === 'solid') out.push(w); });
       });
@@ -226,7 +226,7 @@
       return;
     }
   }
-  function pvMoveTo(tx, ty){ pvMoveToRaw(tx, ty); if(pvs.collide) pvUpdateFloorByZones(); }
+  function pvMoveTo(tx, ty){ pvMoveToRaw(tx, ty); if(pvs.collide){ pvUpdateFloorByZones(); twUpdateHeightByZones(); } }
   function pvMoveToRaw(tx, ty){
     if(!pvs.collide){ pvs.x = tx; pvs.y = ty; return; }
     var cols = pvColliders();
@@ -253,7 +253,8 @@
     var btn = document.getElementById('previewToggle'), fb = document.getElementById('pvFloorBtn'), box = document.getElementById('pvInfoBox');
     var cb = document.getElementById('pvCollBtn'); if(cb) cb.style.display = on ? '' : 'none';
     var fbar = document.getElementById('floorBar'); if(fbar) fbar.style.display = on ? 'none' : 'flex';
-    pvSyncCollView(); pvs.zone = null;
+    pvSyncCollView(); pvs.zone = null; pvs.hz = null; pvs.h = activeHeight;
+    var hbar = document.getElementById('heightBar'); if(hbar) hbar.style.display = on ? 'none' : 'flex';
     if(btn) btn.classList.toggle('active', on);
     if(fb) fb.style.display = on ? '' : 'none';
     if(on){

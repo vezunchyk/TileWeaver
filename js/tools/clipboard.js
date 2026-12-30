@@ -14,6 +14,7 @@
       var np = { id:'p'+(placeIdCounter++), tileId:clipboard.tileId, x:px(center.x), y:px(center.y), z:clipboard.z, layerId:project.activeLayerId, scaleX:clipboard.scaleX, scaleY:clipboard.scaleY, flipX:clipboard.flipX, flipY:clipboard.flipY, rotation:clipboard.rotation, skewX:clipboard.skewX };
       if(clipboard.group!=null) np.group = clipboard.group;
       stampFloor(np, clipboard);
+      np.y -= twH(np) * TW_HSTEP;
       
       project.placements.push(np);
       selected = {type:'placement', id:np.id};

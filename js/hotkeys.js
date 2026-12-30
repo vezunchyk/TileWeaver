@@ -9,13 +9,13 @@
       var items = [];
       selected.ids.forEach(function(id){
         var p = placementById(id);
-        if(p) items.push({ tileId:p.tileId, z:p.z, scaleX:p.scaleX, scaleY:p.scaleY, flipX:p.flipX, flipY:p.flipY, rotation:p.rotation, skewX:p.skewX, group:p.group, floor:p.floor, isRoof:p.isRoof, dx:p.x-cx, dy:p.y-cy });
+        if(p) items.push({ tileId:p.tileId, z:p.z, scaleX:p.scaleX, scaleY:p.scaleY, flipX:p.flipX, flipY:p.flipY, rotation:p.rotation, skewX:p.skewX, group:p.group, floor:p.floor, isRoof:p.isRoof, h:p.h, dx:p.x-cx, dy:p.y-cy });
       });
       clipboard = { type:'multi', items:items };
     } else if(selected.type==='placement'){
       var p = placementById(selected.id);
       if(!p) return;
-      clipboard = { type:'single', tileId:p.tileId, z:p.z, scaleX:p.scaleX, scaleY:p.scaleY, flipX:p.flipX, flipY:p.flipY, rotation:p.rotation, skewX:p.skewX, group:p.group, floor:p.floor, isRoof:p.isRoof };
+      clipboard = { type:'single', tileId:p.tileId, z:p.z, scaleX:p.scaleX, scaleY:p.scaleY, flipX:p.flipX, flipY:p.flipY, rotation:p.rotation, skewX:p.skewX, group:p.group, floor:p.floor, isRoof:p.isRoof, h:p.h };
     } else {
       return; // колізії поки не копіюються
     }

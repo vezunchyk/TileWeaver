@@ -103,7 +103,7 @@
             var items = [];
             selected.ids.forEach(function(id){
                 var p = placementById(id);
-                if(p) items.push({ tileId:p.tileId, z:p.z, scaleX:p.scaleX, scaleY:p.scaleY, flipX:p.flipX, flipY:p.flipY, rotation:p.rotation, skewX:p.skewX, group:p.group, floor:p.floor, isRoof:p.isRoof, dx:p.x-cx, dy:p.y-cy });
+                if(p) items.push({ tileId:p.tileId, z:p.z, scaleX:p.scaleX, scaleY:p.scaleY, flipX:p.flipX, flipY:p.flipY, rotation:p.rotation, skewX:p.skewX, group:p.group, floor:p.floor, isRoof:p.isRoof, h:p.h, dx:p.x-cx, dy:p.y-cy });
             });
             clipboard = { type:'multi', items:items };
             updatePasteBtn();
@@ -149,7 +149,7 @@
             var itemsS = [];
             selected.ids.forEach(function(id){
                 var p = placementById(id);
-                if(p) itemsS.push({ tileId:p.tileId, z:p.z, scaleX:p.scaleX, scaleY:p.scaleY, flipX:p.flipX, flipY:p.flipY, rotation:p.rotation, skewX:p.skewX, group:p.group, floor:p.floor, isRoof:p.isRoof, dx:p.x-cxS, dy:p.y-cyS });
+                if(p) itemsS.push({ tileId:p.tileId, z:p.z, scaleX:p.scaleX, scaleY:p.scaleY, flipX:p.flipX, flipY:p.flipY, rotation:p.rotation, skewX:p.skewX, group:p.group, floor:p.floor, isRoof:p.isRoof, h:p.h, dx:p.x-cxS, dy:p.y-cyS });
             });
             currentStamp = { items:itemsS };
             // ВАЖЛИВО: знімаємо виділення зі старої групи одразу. Інакше стара панель і
@@ -422,7 +422,7 @@
         return;
       }
       if(act==='dup'){
-        clipboard = { type:'single', tileId:p.tileId, z:p.z, scaleX:p.scaleX, scaleY:p.scaleY, flipX:p.flipX, flipY:p.flipY, rotation:p.rotation, skewX:p.skewX, group:p.group, floor:p.floor, isRoof:p.isRoof };
+        clipboard = { type:'single', tileId:p.tileId, z:p.z, scaleX:p.scaleX, scaleY:p.scaleY, flipX:p.flipX, flipY:p.flipY, rotation:p.rotation, skewX:p.skewX, group:p.group, floor:p.floor, isRoof:p.isRoof, h:p.h };
         updatePasteBtn();
         toast(t('toastCopied'));
         tool = 'pan'; updateToolButtons();
@@ -594,7 +594,7 @@
       }
       if(act==='ctype'){
         pushUndo();
-        var order = ['solid','trigger','floorTransition'];
+        var order = ['solid','trigger','floorTransition','heightTransition'];
         var idx = order.indexOf(sc.type||'solid');
         sc.type = order[(idx+1)%order.length];
         if(sc.type==='solid'){ delete sc.floor; delete sc.toLevel; } // group лишається: тепер це ще й група руху разом із будинком
