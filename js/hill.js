@@ -69,6 +69,13 @@ function twHillRebuild(){
     stampFloor(np); project.placements.push(np); twHill.ids.push(np.id);
   });
   placementsEpoch++; minimapDirty = true; render(); buildHillPanel();
+  // Пояснюємо, чому на карті нічого не з'явилось
+  if(twHill.pts.length === 1) toast('Перша точка є. Тапни другу');
+  else if(twHill.missing.length){
+    var names = {};
+    twHill.missing.forEach(function(m){ var s = TW_HILL_SLOTS.find(function(x){ return x[0] === m.key; }); if(s) names[s[1]] = 1; });
+    toast('Нема тайла в комірках: ' + Object.keys(names).join(', '));
+  }
 }
 function twHillTap(w){
   if(!twHillSet()){ toast('Спершу створи тайлсет (+)'); return; }
