@@ -39,8 +39,27 @@ function twHillCells(){
   if(twHill.closed){
     var area = 0; for(var i = 0; i < n; i++){ var p = path[i], q = path[(i+1)%n]; area += p.c*q.r - q.c*p.r; }
     side = area >= 0 ? 1 : -1; // замкнений контур: низ назовні
+  } else if(twHill.force) side = twHill.force; // «Наступний ряд»: той самий бік, що в попередньому
+  else {
+    // Незамкнена лінія: бік не залежить від того, з якого кінця її малювали.
+    // Беремо той, де в тайлсеті менше порожніх комірок; якщо однаково — схил до глядача.
+    var a1 = twHillScore(path, 1), a2 = twHillScore(path, -1);
+    side = (a1.miss - a2.miss || a2.y - a1.y || a2.x - a1.x) <= 0 ? 1 : -1;
   }
   if(twHill.flip) side = -side;
+  twHill.side = side;
+  return twHillClassify(path, side);
+}
+function twHillScore(path, side){
+  var set = twHillSet(), res = { miss:0, x:0, y:0 }, a = cellToWorld(0,0);
+  twHillClassify(path, side).forEach(function(c){
+    var b = cellToWorld(c.off.c, c.off.r); res.x += b.x - a.x; res.y += b.y - a.y;
+    if(!(set && (set.slots[c.key] || []).some(function(id){ return project.tiles[id]; }))) res.miss++;
+  });
+  return res;
+}
+function twHillClassify(path, side){
+  var n = path.length;
   function normal(d){ return { c: side*d.r || 0, r: -side*d.c || 0 }; }
   function step(a, b){ return { c:b.c - a.c, r:b.r - a.r }; }
   return path.map(function(p, i){
@@ -85,10 +104,10 @@ function twHillTap(w){
   else { if(twHill.closed) return; if(!pts.length) pushUndo(); pts.push(c); }
   twHillRebuild();
 }
-function twHillReset(){ twHill.pts = []; twHill.ids = []; twHill.missing = []; twHill.closed = false; twHill.flip = false; }
+function twHillReset(){ twHill.pts = []; twHill.ids = []; twHill.missing = []; twHill.closed = false; twHill.flip = false; twHill.force = 0; }
 function twHillCommit(){
   if(!twHill.pts.length) return;
-  if(twHill.ids.length){ twHill.last = { pts:twHill.pts.slice(), closed:twHill.closed, flip:twHill.flip }; }
+  if(twHill.ids.length){ twHill.last = { pts:twHill.pts.slice(), closed:twHill.closed, side:twHill.side }; }
   twHillReset(); saveActiveProject(); render(); buildHillPanel();
 }
 function twHillCancel(){ twHillRemovePending(); twHillReset(); placementsEpoch++; minimapDirty = true; render(); buildHillPanel(); }
@@ -99,7 +118,7 @@ function twHillBack(){
 function twHillNextRow(){
   if(twHill.pts.length) twHillCommit();
   var L = twHill.last; if(!L){ toast('Спершу постав перший ряд'); return; }
-  twHill.pts = L.pts.slice(); twHill.closed = L.closed; twHill.flip = L.flip;
+  twHill.pts = L.pts.slice(); twHill.closed = L.closed; twHill.flip = false; twHill.force = L.side;
   var v = twHillCells().filter(function(c){ return c.turn || c.end; }).map(function(c){ return { c:c.c + c.off.c, r:c.r + c.off.r }; });
   if(!v.length){ twHillReset(); return; }
   pushUndo(); twHill.pts = v; twHillRebuild();
