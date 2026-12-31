@@ -53,8 +53,7 @@
         drawingShape=null; buildModeBar(); render();
       }
       else if(mode==='drawShape' && drawingShape && moved){
-        if(tool==='hill'){ twHillTap(wpt); }
-        else if(tool==='collision'){
+        if(tool==='collision'){
           pushUndo();
           var newColl = null;
           if(drawingShape.shape==='rect'){
@@ -113,7 +112,8 @@
       }
       else if(mode==='tapPending' && !moved){
         var wpt = screenToPlace(startPt.x-r.left, startPt.y-r.top);
-        if(tool==='shadow'){ shadowTap(wpt.x, wpt.y); }
+        if(tool==='hill'){ twHillTap(wpt); }
+        else if(tool==='shadow'){ shadowTap(wpt.x, wpt.y); }
         else if(tool==='collision' && (collisionMode==='texture' || collisionMode==='feet')){
           var hitP = hitTestPlacement(wpt.x, wpt.y);
           if(hitP){
