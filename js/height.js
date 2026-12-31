@@ -63,7 +63,7 @@ function buildHeightBar(){
     updateToolButtons(); buildModeBar(); buildFloorBar(); render();
   });
   btn('⚙', false, twEditHeight);
-  btn('⛰ Пагорб', tool === 'hill', twHillStart);
+  btn('⛰', tool === 'hill', twHillStart); bar.lastChild.title = 'Пагорб';
 }
 // «Перегляд»: зона діє на персонажа своєї висоти й переводить на toH. Захист від «пінг-понгу» — як у переходах рівнів.
 function twUpdateHeightByZones(){

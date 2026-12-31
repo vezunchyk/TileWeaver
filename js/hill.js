@@ -102,56 +102,87 @@ function twHillNewSet(){
   var g = prompt('Група (напр. Земляний пагорб):', cur ? cur.group : 'Пагорб'); if(!g) return;
   var n = prompt('Назва тайлсета (Край, Спуск 1, …):', cur ? 'Спуск 1' : 'Край'); if(!n) return;
   var s = { id:'hs' + Date.now(), group:g, name:n, slots:{} };
-  twHillSets().push(s); twHill.setId = s.id; twHill.edit = true; saveActiveProject(); buildHillPanel();
+  twHillSets().push(s); twHill.setId = s.id; saveActiveProject(); buildHillPanel();
 }
 function twHillDeleteSet(){
   var s = twHillSet(); if(!s || !confirm('Видалити тайлсет «' + s.group + ' / ' + s.name + '»? Тайли на карті залишаться.')) return;
   project.hillSets = twHillSets().filter(function(x){ return x !== s; }); twHill.setId = null; saveActiveProject(); twHillRebuild();
 }
+function twHillBtn(parent, label, fn, on, title){
+  var b = document.createElement('button'); b.textContent = label; if(title) b.title = title;
+  b.style.cssText = 'flex:none; min-width:34px; height:34px; padding:0 6px; border-radius:5px; border:1px solid #5a5238; font-size:14px; color:' + (on ? '#111' : '#e8d9a8') + '; background:' + (on ? '#c9a227' : '#2b2718') + ';';
+  b.addEventListener('click', function(ev){ ev.stopPropagation(); fn(); }); parent.appendChild(b); return b;
+}
+function twHillSelect(parent){
+  var set = twHillSet(), sel = document.createElement('select');
+  sel.style.cssText = 'flex:1; min-width:0; height:34px; background:#2b2718; color:#e8d9a8; border:1px solid #5a5238; border-radius:5px;';
+  twHillSets().forEach(function(s){ var o = document.createElement('option'); o.value = s.id; o.textContent = s.group + ' / ' + s.name; o.selected = s === set; sel.appendChild(o); });
+  sel.addEventListener('change', function(){ twHill.setId = sel.value; twHillRebuild(); });
+  parent.appendChild(sel);
+}
+// Малювання: вузька смужка в два рядки, карта лишається видимою.
 function buildHillPanel(){
   var el = document.getElementById('hillPanel');
   if(!el){ el = document.createElement('div'); el.id = 'hillPanel'; wrap.appendChild(el); }
-  if(tool !== 'hill' || (typeof pvs !== 'undefined' && pvs.on)){ el.style.display = 'none'; return; }
-  el.style.cssText = 'position:absolute; left:4px; right:4px; bottom:4px; z-index:16; max-height:60%; overflow:auto; background:rgba(20,18,12,0.94); border:1px solid #c9a227; border-radius:8px; padding:6px; color:#e8d9a8; font-size:12px; display:block;';
+  if(tool !== 'hill' || (typeof pvs !== 'undefined' && pvs.on)){ el.style.display = 'none'; twHill.edit = false; buildHillEditor(); return; }
+  el.style.cssText = 'position:absolute; left:4px; right:4px; bottom:4px; z-index:16; background:rgba(20,18,12,0.9); border:1px solid #c9a227; border-radius:8px; padding:4px; display:flex; flex-direction:column; gap:4px;';
   el.innerHTML = '';
-  function row(){ var d = document.createElement('div'); d.style.cssText = 'display:flex; gap:4px; margin:3px 0; flex-wrap:wrap; justify-content:center;'; el.appendChild(d); return d; }
-  function btn(parent, label, fn, on){
-    var b = document.createElement('button'); b.textContent = label;
-    b.style.cssText = 'min-height:34px; padding:0 9px; border-radius:5px; border:1px solid #5a5238; font-size:12px; color:' + (on ? '#111' : '#e8d9a8') + '; background:' + (on ? '#c9a227' : '#2b2718') + ';';
-    b.addEventListener('click', function(ev){ ev.stopPropagation(); fn(); }); parent.appendChild(b); return b;
-  }
-  var set = twHillSet(), top = row(), sel = document.createElement('select');
-  sel.style.cssText = 'flex:1; min-height:34px; background:#2b2718; color:#e8d9a8; border:1px solid #5a5238; border-radius:5px;';
-  twHillSets().forEach(function(s){ var o = document.createElement('option'); o.value = s.id; o.textContent = s.group + ' / ' + s.name; o.selected = s === set; sel.appendChild(o); });
-  sel.addEventListener('change', function(){ twHill.setId = sel.value; twHillRebuild(); });
-  top.appendChild(sel);
-  btn(top, '+', twHillNewSet); btn(top, '⚙', function(){ twHill.edit = !twHill.edit; buildHillPanel(); }, twHill.edit); btn(top, '🗑', twHillDeleteSet);
-  if(twHill.edit && set){
-    var hint = row(); hint.textContent = 'Вибери тайл у палітрі вгорі, тоді тапни комірку. ✕ очищає.';
-    TW_HILL_GRID.forEach(function(line, li){
-      if(li === 5) row().textContent = 'Западини';
-      var d = document.createElement('div'); d.style.cssText = 'display:grid; grid-template-columns:1fr 1fr 1fr; gap:3px; margin:2px 0;'; el.appendChild(d);
-      line.forEach(function(key){
-        var cell = document.createElement('div'); d.appendChild(cell); if(!key) return;
-        var label = TW_HILL_SLOTS.find(function(s){ return s[0] === key; })[1], list = set.slots[key] || [];
-        cell.style.cssText = 'border:1px solid ' + (list.length ? '#c9a227' : '#5a5238') + '; border-radius:5px; padding:2px; text-align:center; font-size:10px;';
-        var t1 = document.createElement('div'); t1.textContent = label; cell.appendChild(t1);
-        list.forEach(function(id){ if(!project.tiles[id]) return; var im = document.createElement('img'); im.src = project.tiles[id].dataURL; im.style.cssText = 'max-width:40px; max-height:36px; image-rendering:pixelated;'; cell.appendChild(im); });
-        var acts = document.createElement('div'); cell.appendChild(acts);
-        btn(acts, '+', function(){ if(!activeTileId){ toast('Спершу обери тайл'); return; } set.slots[key] = list.concat([activeTileId]); saveActiveProject(); twHillRebuild(); });
-        if(list.length) btn(acts, '✕', function(){ delete set.slots[key]; saveActiveProject(); twHillRebuild(); });
-      });
-    });
-  }
+  function row(){ var d = document.createElement('div'); d.style.cssText = 'display:flex; gap:4px; justify-content:center;'; el.appendChild(d); return d; }
+  var top = row(); twHillSelect(top);
+  twHillBtn(top, '⚙', function(){ twHill.edit = true; buildHillEditor(); }, false, 'Тайлсети');
   var a = row();
-  btn(a, '↶ Точка', twHillBack); btn(a, '⇄ Бік', function(){ twHill.flip = !twHill.flip; twHillRebuild(); }, twHill.flip);
-  btn(a, '✓ Поставити', twHillCommit); btn(a, '✕ Скасувати', twHillCancel); btn(a, '⤵ Наступний ряд', twHillNextRow);
+  twHillBtn(a, '↶', twHillBack, false, 'Прибрати точку'); twHillBtn(a, '⇄', function(){ twHill.flip = !twHill.flip; twHillRebuild(); }, twHill.flip, 'Інший бік');
+  twHillBtn(a, '✓', twHillCommit, false, 'Поставити'); twHillBtn(a, '✕', twHillCancel, false, 'Скасувати'); twHillBtn(a, '⤵', twHillNextRow, false, 'Наступний ряд');
+  buildHillEditor();
+}
+// Окреме вікно: створення груп і тайлсетів. Тайли вибираються тут же.
+function buildHillEditor(){
+  var box = document.getElementById('hillEditor');
+  if(!box){ box = document.createElement('div'); box.id = 'hillEditor'; document.body.appendChild(box); }
+  if(!twHill.edit){ box.style.display = 'none'; return; }
+  var oldScroll = box.firstChild ? box.firstChild.scrollTop : 0, oldPick = box.querySelector('.hpick'), pickScroll = oldPick ? oldPick.scrollTop : 0;
+  box.style.cssText = 'position:fixed; inset:0; z-index:200; background:#17150f; color:#e8d9a8; display:flex; flex-direction:column; font-size:12px; padding:6px; gap:6px;';
+  box.innerHTML = '';
+  var body = document.createElement('div'); body.style.cssText = 'flex:1; overflow:auto;'; box.appendChild(body);
+  var head = document.createElement('div'); head.style.cssText = 'display:flex; gap:4px; margin-bottom:6px;'; body.appendChild(head);
+  twHillSelect(head);
+  twHillBtn(head, '+', twHillNewSet, false, 'Новий тайлсет'); twHillBtn(head, '🗑', twHillDeleteSet, false, 'Видалити');
+  twHillBtn(head, '✕', function(){ twHill.edit = false; buildHillEditor(); }, false, 'Закрити');
+  var set = twHillSet();
+  if(!set){ var none = document.createElement('div'); none.textContent = 'Тисни +, щоб створити тайлсет.'; body.appendChild(none); return; }
+  TW_HILL_GRID.forEach(function(line, li){
+    if(li === 5){ var h = document.createElement('div'); h.textContent = 'Западини'; h.style.textAlign = 'center'; body.appendChild(h); }
+    var d = document.createElement('div'); d.style.cssText = 'display:grid; grid-template-columns:1fr 1fr 1fr; gap:3px; margin:2px 0;'; body.appendChild(d);
+    line.forEach(function(key){
+      var cell = document.createElement('div'); d.appendChild(cell); if(!key) return;
+      var label = TW_HILL_SLOTS.find(function(s){ return s[0] === key; })[1], list = set.slots[key] || [];
+      cell.style.cssText = 'border:2px solid ' + (twHill.slot === key ? '#c9a227' : '#5a5238') + '; border-radius:5px; padding:2px; text-align:center; font-size:10px; min-height:44px;';
+      var name = document.createElement('div'); name.textContent = label; cell.appendChild(name);
+      list.forEach(function(id){ if(!project.tiles[id]) return; var im = document.createElement('img'); im.src = project.tiles[id].dataURL; im.style.cssText = 'max-width:36px; max-height:32px; image-rendering:pixelated;'; cell.appendChild(im); });
+      cell.addEventListener('click', function(){ twHill.slot = key; buildHillEditor(); });
+      if(list.length && twHill.slot === key) twHillBtn(cell, 'очистити', function(){ delete set.slots[key]; saveActiveProject(); twHillRebuild(); });
+    });
+  });
+  if(!twHill.slot){ var tip = document.createElement('div'); tip.textContent = 'Тапни комірку, щоб вибрати для неї тайл.'; box.appendChild(tip); body.scrollTop = oldScroll; return; }
+  var folder = document.createElement('select');
+  folder.style.cssText = 'height:34px; background:#2b2718; color:#e8d9a8; border:1px solid #5a5238; border-radius:5px;';
+  [{ id:'', name:'Усі тайли' }].concat((project.tileFolders || []).map(function(f){ return { id:f.id, name:folderPathLabel(f.id) }; })).forEach(function(f){
+    var o = document.createElement('option'); o.value = f.id; o.textContent = f.name; o.selected = f.id === (twHill.folder || ''); folder.appendChild(o); });
+  folder.addEventListener('change', function(){ twHill.folder = folder.value; buildHillEditor(); });
+  box.appendChild(folder);
+  var pick = document.createElement('div'); pick.className = 'hpick'; pick.style.cssText = 'height:28%; flex:none; overflow:auto; display:flex; flex-wrap:wrap; gap:4px; align-content:flex-start;'; box.appendChild(pick);
+  Object.keys(project.tiles).forEach(function(id){
+    var tl = project.tiles[id]; if(twHill.folder && tl.folderId !== twHill.folder) return;
+    var b = twHillBtn(pick, '', function(){ set.slots[twHill.slot] = (set.slots[twHill.slot] || []).concat([id]); saveActiveProject(); twHillRebuild(); });
+    b.style.width = b.style.height = '52px'; b.style.background = '#2b2718 url(' + tl.dataURL + ') center/contain no-repeat'; b.style.imageRendering = 'pixelated';
+  });
+  body.scrollTop = oldScroll; pick.scrollTop = pickScroll;
 }
 function twHillStart(){ tool = 'hill'; selected = null; updateToolButtons(); buildModeBar(); buildFloorBar(); render(); buildHillPanel(); }
 function twHillOverlay(){
   if(tool !== 'hill'){
     if(twHill.pts.length) { twHill.last = null; twHillReset(); saveActiveProject(); }
-    var el = document.getElementById('hillPanel'); if(el) el.style.display = 'none'; return;
+    var el = document.getElementById('hillPanel'); if(el) el.style.display = 'none'; if(twHill.edit){ twHill.edit = false; buildHillEditor(); } return;
   }
   function diamond(c, r, color){
     ctx.beginPath();
