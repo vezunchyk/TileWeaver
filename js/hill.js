@@ -198,7 +198,7 @@ function buildHillEditor(){
   box.appendChild(folder);
   var pick = document.createElement('div'); pick.className = 'hpick'; pick.style.cssText = 'height:28%; flex:none; overflow:auto; display:flex; flex-wrap:wrap; gap:4px; align-content:flex-start;'; box.appendChild(pick);
   Object.keys(project.tiles).forEach(function(id){
-    var tl = project.tiles[id]; if(twHill.folder && tl.folderId !== twHill.folder) return;
+    var tl = project.tiles[id]; if(tl.autoShadow || tl.derived || (twHill.folder && tl.folderId !== twHill.folder)) return;
     var b = twHillBtn(pick, '', function(){ set.slots[twHill.slot] = (set.slots[twHill.slot] || []).concat([id]); saveActiveProject(); twHillRebuild(); });
     b.style.width = b.style.height = '52px'; b.style.background = '#2b2718 url(' + tl.dataURL + ') center/contain no-repeat'; b.style.imageRendering = 'pixelated';
   });

@@ -71,7 +71,7 @@ function twOpenFillDialog(lyr){
       var o = el('option', sel, f.name); o.value = f.id; o.selected = f.id === folder; });
     sel.addEventListener('change', function(){ folder = sel.value; draw(); });
     var pick = el('div', box); pick.className = 'fpick'; pick.style.cssText = 'flex:1; overflow:auto; display:flex; flex-wrap:wrap; gap:4px; align-content:flex-start;';
-    Object.keys(project.tiles).forEach(function(id){ if(folder && project.tiles[id].folderId !== folder) return; thumb(pick, id, function(){ if(tiles.indexOf(id) < 0) tiles.push(id); }); });
+    Object.keys(project.tiles).forEach(function(id){ var tl = project.tiles[id]; if(tl.autoShadow || tl.derived || (folder && tl.folderId !== folder)) return; thumb(pick, id, function(){ if(tiles.indexOf(id) < 0) tiles.push(id); }); });
     var acts = el('div', box); acts.style.cssText = 'display:flex; gap:6px;';
     function act(label, fn){ var b = el('button', acts, label); b.style.cssText = css + 'flex:1;'; b.addEventListener('click', fn); }
     act('✓ Залити', function(){
