@@ -70,10 +70,11 @@
       '<button data-a="rename">'+t('renameBtn2')+'</button>'+
       '<button data-a="level">🎚 Рівень шару: '+SortRules.layerLevel(lyr)+'</button>'+
       '<button data-a="shadowlayer">🌑 Тіні цього шару: '+escHtml(shadowLayerLabel(lyr))+'</button>'+
+      '<button data-a="fill">🟩 Заливка тайлом' + (lyr.fill ? ' (' + lyr.fill.w + 'x' + lyr.fill.h + ')' : '') + '</button>'+
       '<button data-a="merge">'+t('mergeVisibleBtn')+'</button>'+
       '<button class="del" data-a="del">'+t('delLayerFullBtn')+'</button>';
     layerPopup.style.left = Math.max(4, Math.min(window.innerWidth-160, rect.left-100)) + 'px';
-    layerPopup.style.top = (rect.top - 270) + 'px';
+    layerPopup.style.top = (rect.top - 310) + 'px';
     layerPopup.style.display = 'block';
     
     layerPopup.onclick = function(e){
@@ -108,6 +109,8 @@
             placementsEpoch++; saveActiveProject(); render(); renderLayersStrip();
           }
         }
+      } else if(a==='fill'){
+        twOpenFillDialog(lyr);
       } else if(a==='merge'){
         var visLayers = project.layers.filter(function(l){ return l.visible && !l.locked; });
         if(visLayers.length < 2){ toast(t('toastNeedTwoLayers')); hideLayerPopup(); return; }

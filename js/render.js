@@ -188,6 +188,7 @@
     if(shOverlays.length){ var ovIds = {}; sorted.forEach(function(vp){ ovIds[vp.id] = 1; }); var ovs = visibleOverlays(ovIds); if(ovs) ovs.forEach(function(o){ sorted.push(o); }); } // тінь на приймачах — одразу після них у порядку малювання
     if(pvs.on){ drawList = pvBuildOrder(sorted); } else { drawList = sortPlacements(sorted); }
     if(project.gridOver === false) drawGrid(); // під текстурами
+    twDrawFills(offCtx, worldX0, worldY0); // заливки шарів — під усіма об'єктами
     var shRun = [];
     drawList.forEach(function(p){
       if(shRun.length && !(p.shadowOf !== undefined && p.shadowOn === undefined)) shFlushRun(shRun, offCtx); // шар тіней лягає на карту перед першим не-тінню
